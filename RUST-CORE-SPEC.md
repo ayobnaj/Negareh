@@ -1,0 +1,253 @@
+# Negareh — Rust Core Specification
+
+## 1. Project Definition
+
+**Application:** Negareh  
+**Description:** Local-first Writing & Worldbuilding Application  
+**Platform:** Windows 10 / Windows 11  
+**Application Type:** Desktop
+
+### Technology Stack
+
+| Component | Technology |
+| --- | --- |
+| Core | Rust |
+| Desktop Framework | Tauri 2 |
+| UI Framework | React |
+| Type System | TypeScript |
+| Editor | CodeMirror 6 |
+| Storage | Rust + SQLite |
+| Styling | CSS |
+| Document Format | Markdown |
+| Plugin UI | React + TypeScript |
+| Plugin Processing | Rust |
+| Encoding | UTF-8 |
+
+## 2. Project Objectives
+
+Build Negareh as a local-first desktop application for writing, document management, and fictional worldbuilding.
+
+The application must:
+- Operate locally and independently.
+- Store user data on the local device.
+- Be simple, fast, and extensible.
+- Be designed for personal use.
+- Require no user account or online service.
+- Support additional features through plugins.
+- Maintain a clear and maintainable codebase.
+
+Do not turn the application into a collection of unrelated tools. Keep the core small. Only essential functionality belongs in the core.
+
+## 3. Technology Responsibilities
+
+### Rust
+Responsible for core application logic, data processing, storage operations, SQLite integration, backend commands, plugin processing, and the Plugin API.
+
+### React
+Responsible for the user interface, UI component lifecycle, and application interface management.
+
+### TypeScript
+Responsible for type definitions, API contracts, data structures, and structural error prevention.
+
+### CodeMirror 6
+Responsible for text editing, Markdown editing, and editor-specific functionality. Keep the editor as an independent subsystem.
+
+### Tauri 2
+Responsible for communication between the application and the operating system.
+
+## 4. Application Architecture
+
+Organize the application into these subsystems:
+
+- **Application Shell:** application window, main interface, menus, and page management.
+- **Storage:** documents, files, folders, and application data.
+- **Editor:** text editing, Markdown, writing functionality, text references, and dialogue syntax.
+- **Shared Services:** application settings, commands, and shared services.
+- **Plugin System:** plugin management, lifecycle, integration, and execution.
+- **Rust Backend:** Core, Storage, Commands, and Plugin API.
+
+## 5. User Interface Structure
+
+The main interface consists of five areas:
+
+1. **Top Bar:** document title, tabs, and window controls.
+2. **Left Sidebar:** files and documents.
+3. **Central Workspace:** text editor.
+4. **Right Sidebar:** plugin panels and tools.
+5. **Bottom Status Bar:** document status, word count, and editor information.
+
+The left sidebar includes files, folders, documents, templates, and document search. The right sidebar includes plugin panels, document information, related tools, and customizable panels. Both sidebars must support open/close and resizing.
+
+## 6. Editor Subsystem
+
+Use CodeMirror 6 as the editor engine. Keep the editor independent from the rest of the application.
+
+| Mode | Purpose |
+| --- | --- |
+| Live | Simultaneous text and formatting display |
+| Write | Focus on writing |
+| Reading | Document reading |
+
+Default mode: **Live**.
+
+Core editor features:
+- Markdown, headings, and text formatting.
+- `@name` references and hashtags.
+- Story dialogue syntax.
+- RTL and LTR support.
+- Line movement shortcuts.
+- Convert selected text into dialogue.
+- Focus Mode, word count, and keyboard shortcuts.
+
+### Dialogue System
+
+Recognize dialogue such as:
+
+```text
+<علی:سلام. حالت چطور است؟>
+```
+
+Support dialogue editing. Pressing Enter must allow the user to exit dialogue mode.
+
+### Reference System
+
+Support references such as:
+
+```text
+@علی محمد
+@شهر تاریک
+@قلعه شمالی
+```
+
+When the cursor is placed on a reference or the reference is selected, display related information. Plugins may use this system, but the editor remains its primary owner.
+
+## 7. Storage System
+
+The storage subsystem must be independent of React.
+
+Responsibilities:
+- Create, delete, rename, and move documents.
+- Manage folders.
+- Read and write Markdown.
+- Manage document metadata.
+- Store application settings.
+- Manage document history.
+- Manage plugin data.
+
+Documents must be local files. Main document content must use Markdown. SQLite must store structured information and internal application data. Plugin data must remain separate from main document data. Storage operations must not depend on React.
+
+## 8. Plugin System
+
+The Plugin System keeps the application core small and allows additional functionality through plugins.
+
+### Plugin Manager
+Responsible for plugin discovery, enabling/disabling, dependency and version management, plugin settings, runtime state, and error detection.
+
+### Plugin Host
+Responsible for mount, update, unmount, cleanup, panel/tool management, and preventing an individual plugin failure from crashing the application.
+
+### Plugin API
+
+| API | Responsibility |
+| --- | --- |
+| Documents API | Controlled document access |
+| Editor API | Access to editor functionality |
+| Storage API | Plugin-specific data storage |
+| Settings API | Plugin-specific settings |
+| Commands API | Command and shortcut registration |
+| Events API | Application event access |
+| UI API | Panel and tool creation |
+| References API | Access to text references |
+
+Each plugin must have its own settings, accessible through the main application settings page. Supported categories are feature enable/disable, appearance, performance, and data-related settings.
+
+### Plugin Structure
+
+```text
+plugins/
+└── characters/
+    ├── manifest.json
+    ├── index.ts
+    ├── commands.ts
+    ├── settings.ts
+    ├── panel.tsx
+    └── styles.css
+```
+
+Internal plugins are trusted and may receive a broad application API.
+
+## 9. Core and Plugin Boundaries
+
+| Feature | Location |
+| --- | --- |
+| Application Shell | Core UI |
+| Text Editor | Editor |
+| Markdown | Editor |
+| @References | Editor |
+| Hashtags | Editor |
+| Dialogue Syntax | Editor |
+| Document Management | Core / Storage |
+| Main Settings | Core UI |
+| Plugin Manager | Plugin System |
+| Maps | Plugin |
+| Character Relationship Graph | Plugin |
+| D&D Tools | Plugin |
+| Music | Plugin |
+| Personal Dictionary | Plugin |
+| Persian Text Correction | Plugin |
+| Writing History | Plugin |
+| Daily Goal | Plugin |
+| Insights | Plugin |
+| Corkboard | Plugin |
+
+**Critical architectural rule:** Essential text editing functionality must never depend on plugins.
+
+## 10. Project Structure
+
+```text
+Negareh/
+├── src/
+│   ├── app/
+│   ├── shell/
+│   ├── editor/
+│   ├── plugins/
+│   ├── services/
+│   ├── components/
+│   ├── hooks/
+│   ├── styles/
+│   └── types/
+├── plugins/
+└── README.md
+```
+
+## 11. Visual Design and User Experience
+
+Design a clean, professional, and functional interface. Use Obsidian as a design reference without copying it directly. Maintain consistent spacing, clear functional buttons, Lucide icons, uncluttered toolbars, minimal borders, light/dark themes, and support for different screen sizes.
+
+| Usage | Font |
+| --- | --- |
+| Persian UI | Vazirmatn |
+| English UI | Inter |
+| Persian Editor | Vazirmatn |
+| English Editor | Lora or Inter |
+| Headings | Estedad |
+
+The application must include a font control system.
+
+## 12. Development and Delivery Rules
+
+- Store all application data locally.
+- Do not introduce online services at this stage.
+- Keep the application independent of user accounts.
+- Maintain clear subsystem boundaries.
+- Keep the codebase maintainable.
+- Preserve the defined responsibilities of each technology.
+- Record changes in an independent Pull Request.
+
+## 13. Implementation Scope
+
+Implementation must follow this specification. Do not introduce functionality outside its requirements. Do not move editor-owned functionality into plugins or plugin-specific functionality into the application core.
+
+Keep Rust responsible for backend logic, storage, data processing, and plugin processing. Keep React and TypeScript responsible for the user interface and its contracts. Keep CodeMirror 6 as the independent text editor subsystem.
+
+The application must remain local-first and designed for personal use.
