@@ -3,24 +3,41 @@ import { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { keymap } from "@codemirror/view";
 
-export function wrapSelection(view: EditorView, before: string, after = before): boolean {
+export function toggleWrappedSelection(view: EditorView, before: string, after = before): boolean {
   if (view.state.facet(EditorState.readOnly)) return false;
   const selection = view.state.selection.main;
   const selectedText = view.state.sliceDoc(selection.from, selection.to);
-  const cursorStart = selection.from + before.length;
-  const cursorEnd = cursorStart + selectedText.length;
+  const hasSelection = selection.from !== selection.to;
+  const isWrapped = hasSelection
+    && view.state.sliceDoc(selection.from - before.length, selection.from) === before
+    && view.state.sliceDoc(selection.to, selection.to + after.length) === after;
 
-  view.dispatch({
-    changes: {
-      from: selection.from,
-      to: selection.to,
-      insert: `${before}${selectedText}${after}`,
-    },
-    selection: {
-      anchor: cursorStart,
-      head: selectedText ? cursorEnd : cursorStart,
-    },
-  });
+  if (isWrapped) {
+    const from = selection.from - before.length;
+    const to = selection.to + after.length;
+    const anchor = view.state.selection.main.anchor - before.length;
+    const head = view.state.selection.main.head - before.length;
+    view.dispatch({
+      changes: { from, to, insert: selectedText },
+      selection: { anchor, head },
+    });
+  } else {
+    const cursorStart = selection.from + before.length;
+    const cursorEnd = cursorStart + selectedText.length;
+    const { anchor, head } = view.state.selection.main;
+    const forward = anchor <= head;
+    view.dispatch({
+      changes: {
+        from: selection.from,
+        to: selection.to,
+        insert: `${before}${selectedText}${after}`,
+      },
+      selection: {
+        anchor: selectedText ? (forward ? cursorStart : cursorEnd) : cursorStart,
+        head: selectedText ? (forward ? cursorEnd : cursorStart) : cursorStart,
+      },
+    });
+  }
   view.focus();
   return true;
 }
@@ -57,8 +74,8 @@ export const editorKeymap = keymap.of([
   { key: "Alt-ArrowUp", run: moveLineUp, preventDefault: true },
   { key: "Alt-ArrowDown", run: moveLineDown, preventDefault: true },
   { key: "Mod-/", run: toggleComment },
-  { key: "Mod-b", run: view => wrapSelection(view, "**") },
-  { key: "Mod-i", run: view => wrapSelection(view, "*") },
+  { key: "Mod-b", run: view => toggleWrappedSelection(view, "**") },
+  { key: "Mod-i", run: view => toggleWrappedSelection(view, "*") },
   { key: "Mod-Shift-1", run: view => toggleLinePrefix(view, "# ") },
   { key: "Mod-Shift-8", run: view => toggleLinePrefix(view, "- ") },
   { key: "Mod-Shift-9", run: view => toggleLinePrefix(view, "> ") },
