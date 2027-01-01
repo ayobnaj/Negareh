@@ -34,3 +34,23 @@ export function scanReferences(text: string, lineFrom: number): InlineToken[] {
 export function scanHashtags(text: string, lineFrom: number): InlineToken[] {
   return scanLine(text, lineFrom, hashtagPattern, 2);
 }
+
+export interface StableDocumentLinkToken extends InlineToken {
+  label: string;
+  documentId: string;
+}
+
+const documentLinkPattern = /\\[([^\\]\\n]+)\\]\\(negareh:\\/\\/document\\/([a-zA-Z0-9-]+)\\)/gu;
+
+export function scanDocumentLinks(text: string, lineFrom: number): StableDocumentLinkToken[] {
+  const tokens: StableDocumentLinkToken[] = [];
+  documentLinkPattern.lastIndex = 0;
+  for (const match of text.matchAll(documentLinkPattern)) {
+    const label = match[1];
+    const documentId = match[2];
+    if (!label || !documentId) continue;
+    const from = lineFrom + (match.index ?? 0);
+    tokens.push({ value: match[0], label, documentId, from, to: from + match[0].length });
+  }
+  return tokens;
+}
