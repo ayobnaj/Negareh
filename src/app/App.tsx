@@ -25,7 +25,8 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
-  const editorApi = useRef<EditorApi | null>(null);\n  const savedContent = useRef("");
+  const editorApi = useRef<EditorApi | null>(null);
+  const savedContent = useRef("");
   const openRequest = useRef(0);
   const activeDocumentId = useRef<string | null>(null);
   const currentContent = useRef("");
