@@ -60,11 +60,13 @@ export function createEditorApi(view: EditorView): EditorApi {
       const selection = view.state.selection.main;
       if (selection.empty) return false;
 
-      const safeSpeaker = speaker.trim().replace(/[:<>\\r\\n]/gu, " ");
+      const safeSpeaker = speaker.trim().replace(/[:<>\r\n]/gu, " ");
       if (!safeSpeaker) return false;
 
       const selectedText = view.state.sliceDoc(selection.from, selection.to);
-      const dialogue = `<${safeSpeaker}:${selectedText}>`;
+      const dialogue = selectedText.split("\n").map(line =>
+        line.length > 0 ? `<${safeSpeaker}:${line}>` : "",
+      ).join("\n");
       view.dispatch(view.state.replaceSelection(dialogue));
       view.focus();
       return true;
