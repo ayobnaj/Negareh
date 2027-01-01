@@ -26,5 +26,6 @@ export interface EditorApi {
   focus(): void;
   insertText(text: string): void;
   formatSelection(before: string, after?: string): void;
+  toggleLinePrefix(prefix: string): void;
   replaceSelectionWithDialogue(speaker: string): void;
 }
