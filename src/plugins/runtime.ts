@@ -21,6 +21,8 @@ export class PluginRuntime {
   private readonly events = new Map<string, Set<(payload: unknown) => void>>();
   private readonly panels = new Map<string, PluginPanelDefinition & { pluginId: string }>();
   private readonly settings = new Map<string, PluginSettingsDefinition & { pluginId: string }>();
+  private readonly services = new Map<string, { owner: string; value: unknown }>();
+  private readonly serviceListeners = new Map<string, Set<(service: unknown | null) => void>>();
   private readonly listeners = new Set<() => void>();
   private editor: EditorApi | null = null;
 
@@ -170,6 +172,35 @@ export class PluginRuntime {
           if (!command) return false;
           await command.handler();
           return true;
+        },
+      },
+      services: {
+        register: <T,>(serviceId: string, service: T) => {
+          if (!serviceId.trim()) throw new Error("Service ID cannot be empty.");
+          if (this.services.has(serviceId)) throw new Error(`Service already registered: ${serviceId}`);
+          const registration = { owner: pluginId, value: service as unknown };
+          this.services.set(serviceId, registration);
+          this.serviceListeners.get(serviceId)?.forEach(listener => listener(service));
+          const cleanup = () => {
+            if (this.services.get(serviceId) !== registration) return;
+            this.services.delete(serviceId);
+            this.serviceListeners.get(serviceId)?.forEach(listener => listener(null));
+          };
+          this.plugins.get(pluginId)?.cleanups.push(cleanup);
+          return cleanup;
+        },
+        get: <T,>(serviceId: string) => (this.services.get(serviceId)?.value as T | undefined) ?? null,
+        onChange: <T,>(serviceId: string, listener: (service: T | null) => void) => {
+          const listeners = this.serviceListeners.get(serviceId) ?? new Set<(service: unknown | null) => void>();
+          listeners.add(listener as (service: unknown | null) => void);
+          this.serviceListeners.set(serviceId, listeners);
+          listener((this.services.get(serviceId)?.value as T | undefined) ?? null);
+          const cleanup = () => {
+            listeners.delete(listener as (service: unknown | null) => void);
+            if (listeners.size === 0) this.serviceListeners.delete(serviceId);
+          };
+          this.plugins.get(pluginId)?.cleanups.push(cleanup);
+          return cleanup;
         },
       },
       events: {
