@@ -184,7 +184,7 @@ plugins/
     └── styles.css
 ```
 
-Internal plugins are trusted and may receive a broad application API. The first implemented feature plugin is Character Manager at `src/plugins/characters/`. It stores character records and plugin preferences through the scoped storage and settings APIs. Its panel supports creating, editing, and deleting character profiles. Character records contain a name, role, and description. The plugin settings control whether descriptions appear in the panel.
+Internal plugins are trusted and may receive a broad application API. The first implemented feature plugin is Character Manager at `src/plugins/characters/`. It stores character records and plugin preferences through the scoped storage and settings APIs. Its panel supports creating, editing, and deleting character profiles. Character records contain a name, role, and description. The plugin settings control whether descriptions appear in the panel. The panel uses the Editor API to insert character `@name` references at the current cursor and listens for reference-click events to display matching character details. The Plugin Runtime publishes Editor API availability changes so enabled plugins can attach and clean up editor subscriptions when a document is opened or closed. Reference parsing and interaction detection remain editor-owned.
 
 ## 9. Core and Plugin Boundaries
 
