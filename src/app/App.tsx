@@ -76,7 +76,7 @@ export default function App() {
           void refreshLibrary();
         }
       } catch (reason) {
-        if (activeDocument?.id === documentId && documentContent === content) {
+        if (activeDocumentId.current === documentId && currentContent.current === content) {
           setSaveState("error");
           setError(reason instanceof Error ? reason.message : String(reason));
         }
