@@ -63,7 +63,7 @@ The editor provides three core modes. Live is the default mode and shows the doc
 
 ### Reference resolution
 
-The Rust storage layer exposes a batch `resolve_references(names)` command through the frontend storage service. It matches reference names to document titles by exact normalized title: matching ignores letter case and repeated whitespace, but does not use fuzzy or partial matching. Each unique query returns one of three states:
+The Rust storage layer exposes a batch `resolve_references(names)` command through the frontend storage service. The orchestration helper in `src/services/references.ts` combines the editor's reference occurrences with those results, while keeping the editor independent from storage. It matches reference names to document titles by exact normalized title: matching ignores letter case and repeated whitespace, but does not use fuzzy or partial matching. Each unique query returns one of three states:
 
 - `resolved`: exactly one document matches.
 - `ambiguous`: more than one document has the same normalized title. All matching document records are returned so the caller can let the user choose.
