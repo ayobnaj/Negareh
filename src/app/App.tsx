@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Bold, BookOpen, Code, FilePlus2, Files, Folder, FolderPlus, Heading1, Italic, List, MessageSquareText, PanelRight, Quote, Settings,
+  Bold, BookOpen, Code, FilePlus2, Files, Folder, FolderInput, FolderPlus, Heading1, Italic, List, MessageSquareText, PanelRight, Pencil, Quote, Settings, Trash2,
 } from "lucide-react";
 import { CodeMirrorEditor } from "../editor/CodeMirrorEditor";
 import type { EditorApi, EditorMode, EditorReferenceEvent } from "../editor/features";
@@ -208,6 +208,66 @@ export default function App() {
     }
   };
 
+  const findFolderByName = (name: string) =>
+    folders.find(folder => folder.name.trim().toLocaleLowerCase() === name.trim().toLocaleLowerCase());
+
+  const renameFolder = async (folder: FolderRecord) => {
+    const name = window.prompt("New folder name", folder.name);
+    if (!name?.trim() || name.trim() === folder.name) return;
+    try { await storage.renameFolder(folder.id, name); await refreshLibrary(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+  };
+
+  const moveFolder = async (folder: FolderRecord) => {
+    const name = window.prompt("Parent folder name (leave empty for library root)");
+    if (name === null) return;
+    const parent = name.trim() ? findFolderByName(name) : null;
+    if (name.trim() && !parent) { setError("Folder not found"); return; }
+    try { await storage.moveFolder(folder.id, parent?.id ?? null); await refreshLibrary(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+  };
+
+  const deleteFolder = async (folder: FolderRecord) => {
+    if (!window.confirm(`Delete folder "${folder.name}"? Only empty folders can be deleted.`)) return;
+    try { await storage.deleteFolder(folder.id); await refreshLibrary(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+  };
+
+  const moveDocument = async (document: DocumentRecord) => {
+    const name = window.prompt("Target folder name (leave empty for library root)");
+    if (name === null) return;
+    const folder = name.trim() ? findFolderByName(name) : null;
+    if (name.trim() && !folder) { setError("Folder not found"); return; }
+    try { await storage.moveDocument(document.id, folder?.id ?? null); await refreshLibrary(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+  };
+
+  const renameDocument = async (document: DocumentRecord) => {
+    const title = window.prompt("Document title", document.title);
+    if (!title?.trim() || title.trim() === document.title) return;
+    try {
+      await storage.renameDocument(document.id, title);
+      if (activeDocument?.id === document.id) setActiveDocument({ ...document, title: title.trim() });
+      await refreshLibrary();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+  };
+
+  const deleteDocument = async (document: DocumentRecord) => {
+    if (!window.confirm(`Delete document "${document.title}"? This cannot be undone.`)) return;
+    try {
+      await storage.deleteDocument(document.id);
+      if (activeDocument?.id === document.id) {
+        openRequest.current += 1;
+        setActiveDocument(null);
+        setDocumentContent("");
+        setEditorInitialContent("");
+        savedContent.current = "";
+        setReferencePopup(null);
+      }
+      await refreshLibrary();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+  };
+
   const format = (before: string, after = before) => editorApi.current?.formatSelection(before, after);
   const togglePrefix = (prefix: string) => editorApi.current?.toggleLinePrefix(prefix);
   const convertSelectionToDialogue = () => {
@@ -240,11 +300,27 @@ export default function App() {
           </div>
           <div className="file-list">
             {loading ? <div className="empty-state">Loading library…</div> : <>
-              {folders.map(folder => <div className="file-row folder-row" key={folder.id}><Folder size={15} /><span>{folder.name}</span></div>)}
+              {folders.map(folder => (
+                <div className="file-row folder-row" key={folder.id}>
+                  <Folder size={15} /><span>{folder.name}</span>
+                  <div className="file-row-actions">
+                    <button className="file-row-action" type="button" title="Rename folder" aria-label={`Rename ${folder.name}`} onClick={() => void renameFolder(folder)}><Pencil size={12} /></button>
+                    <button className="file-row-action" type="button" title="Move folder" aria-label={`Move ${folder.name}`} onClick={() => void moveFolder(folder)}><FolderInput size={12} /></button>
+                    <button className="file-row-action" type="button" title="Delete folder" aria-label={`Delete ${folder.name}`} onClick={() => void deleteFolder(folder)}><Trash2 size={12} /></button>
+                  </div>
+                </div>
+              ))}
               {documents.map(document => (
-                <button className={`file-row document-row ${activeDocument?.id === document.id ? "is-active" : ""}`} key={document.id} type="button" onClick={() => void openDocument(document)} title={document.title}>
-                  <Files size={15} /><span>{document.title}</span>
-                </button>
+                <div className={`file-row document-row ${activeDocument?.id === document.id ? "is-active" : ""}`} key={document.id}>
+                  <button className="document-row-open" type="button" onClick={() => void openDocument(document)} title={document.title}>
+                    <Files size={15} /><span>{document.title}</span>
+                  </button>
+                  <div className="file-row-actions">
+                    <button className="file-row-action" type="button" title="Rename document" aria-label={`Rename ${document.title}`} onClick={() => void renameDocument(document)}><Pencil size={12} /></button>
+                    <button className="file-row-action" type="button" title="Move document" aria-label={`Move ${document.title}`} onClick={() => void moveDocument(document)}><FolderInput size={12} /></button>
+                    <button className="file-row-action" type="button" title="Delete document" aria-label={`Delete ${document.title}`} onClick={() => void deleteDocument(document)}><Trash2 size={12} /></button>
+                  </div>
+                </div>
               ))}
               {folders.length === 0 && documents.length === 0 && <div className="empty-state">No documents yet. Create one to start writing.</div>}
             </>}
