@@ -35,6 +35,9 @@ export interface PluginCharacterRelationship {
   description: string;
 }
 
+export const CHARACTER_DATA_SERVICE_ID = "negareh.characters.data";
+export const CHARACTER_RELATIONSHIPS_CHANGED_EVENT = "characters:relationships-changed";
+
 export interface CharacterRelationshipChange {
   action: "created" | "updated" | "deleted";
   relationship: PluginCharacterRelationship;
@@ -47,7 +50,7 @@ export interface CharacterDataService {
   removeCharacter(id: string): Promise<boolean>;
   listRelationships(): Promise<PluginCharacterRelationship[]>;
   getRelationshipsForCharacter(characterId: string): Promise<PluginCharacterRelationship[]>;
-  createRelationship(input: Omit<PluginCharacterRelationship, "id">): Promise<PluginCharacterRelationship>;
+  createRelationship(input: Omit<PluginCharacterRelationship, "id" | "description"> & { description?: string }): Promise<PluginCharacterRelationship>;
   updateRelationship(id: string, changes: Partial<Pick<PluginCharacterRelationship, "sourceCharacterId" | "targetCharacterId" | "type" | "description">>): Promise<PluginCharacterRelationship>;
   deleteRelationship(id: string): Promise<boolean>;
 }
