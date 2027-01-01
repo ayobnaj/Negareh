@@ -1,0 +1,194 @@
+import { storage } from "../services/storage";
+import type { EditorApi } from "../editor/features";
+import type { DocumentRecord } from "../types/storage";
+import type {
+  NegarehPlugin,
+  PluginContext,
+  PluginPanelDefinition,
+  PluginRuntimeEntry,
+} from "./types";
+
+interface RegisteredPlugin {
+  definition: NegarehPlugin;
+  context: PluginContext | null;
+  cleanups: Array<() => void>;
+  entry: PluginRuntimeEntry;
+}
+
+export class PluginRuntime {
+  private readonly plugins = new Map<string, RegisteredPlugin>();
+  private readonly commands = new Map<string, { owner: string; handler: () => void | Promise<void> }>();
+  private readonly events = new Map<string, Set<(payload: unknown) => void>>();
+  private readonly panels = new Map<string, PluginPanelDefinition & { pluginId: string }>();
+  private readonly listeners = new Set<() => void>();
+  private editor: EditorApi | null = null;
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  private notify(): void {
+    this.listeners.forEach(listener => listener());
+  }
+
+  getEntries(): PluginRuntimeEntry[] {
+    return [...this.plugins.values()].map(plugin => ({ ...plugin.entry }));
+  }
+
+  getPanels(): Array<PluginPanelDefinition & { pluginId: string }> {
+    return [...this.panels.values()];
+  }
+
+  register(plugin: NegarehPlugin): void {
+    const { id } = plugin.manifest;
+    if (!/^[a-z0-9][a-z0-9._-]*$/u.test(id)) {
+      throw new Error("Plugin ID must use lowercase letters, numbers, dots, underscores, or hyphens.");
+    }
+    if (this.plugins.has(id)) throw new Error(`Plugin already registered: ${id}`);
+    this.plugins.set(id, {
+      definition: plugin,
+      context: null,
+      cleanups: [],
+      entry: { manifest: plugin.manifest, status: "disabled" },
+    });
+    this.notify();
+  }
+
+  setEditorApi(editor: EditorApi | null): void {
+    this.editor = editor;
+    for (const plugin of this.plugins.values()) {
+      if (plugin.context) plugin.context.editor = editor;
+    }
+  }
+
+  async enable(id: string): Promise<void> {
+    const plugin = this.plugins.get(id);
+    if (!plugin) throw new Error(`Unknown plugin: ${id}`);
+    if (plugin.entry.status === "enabled" || plugin.entry.status === "activating") return;
+    plugin.entry = { manifest: plugin.definition.manifest, status: "activating" };
+    this.notify();
+
+    try {
+      const context = this.createContext(id);
+      plugin.context = context;
+      await plugin.definition.activate(context);
+      plugin.entry = { manifest: plugin.definition.manifest, status: "enabled" };
+    } catch (error) {
+      plugin.cleanups.splice(0).reverse().forEach(cleanup => cleanup());
+      this.removePluginPanels(id);
+      plugin.context = null;
+      plugin.entry = {
+        manifest: plugin.definition.manifest,
+        status: "error",
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+    this.notify();
+  }
+
+  async disable(id: string): Promise<void> {
+    const plugin = this.plugins.get(id);
+    if (!plugin || plugin.entry.status === "disabled") return;
+    try {
+      await plugin.definition.deactivate?.();
+    } finally {
+      plugin.cleanups.splice(0).reverse().forEach(cleanup => cleanup());
+      this.removePluginPanels(id);
+      for (const [commandId, command] of this.commands) {
+        if (command.owner === id) this.commands.delete(commandId);
+      }
+      plugin.context = null;
+      plugin.entry = { manifest: plugin.definition.manifest, status: "disabled" };
+      this.notify();
+    }
+  }
+
+  private removePluginPanels(pluginId: string): void {
+    for (const [panelId, panel] of this.panels) {
+      if (panel.pluginId === pluginId) this.panels.delete(panelId);
+    }
+  }
+
+  private createContext(pluginId: string): PluginContext {
+    const scopedKey = (key: string) => {
+      if (!key.trim()) throw new Error("Plugin data key cannot be empty.");
+      return key;
+    };
+    return {
+      pluginId,
+      editor: this.editor,
+      documents: {
+        list: () => storage.listDocuments(),
+        get: (id: string) => storage.getDocument(id),
+        read: (id: string) => storage.readDocument(id),
+        write: (id: string, content: string) => storage.writeDocument(id, content),
+      },
+      storage: {
+        get: async <T,>(key: string) => {
+          const raw = await storage.getPluginData(pluginId, scopedKey(key));
+          return raw === null ? null : JSON.parse(raw) as T;
+        },
+        set: async <T,>(key: string, value: T) => {
+          await storage.setPluginData(pluginId, scopedKey(key), JSON.stringify(value));
+        },
+        remove: (key: string) => storage.deletePluginData(pluginId, scopedKey(key)),
+      },
+      settings: {
+        get: async <T,>(key: string) => {
+          const raw = await storage.getPluginData(pluginId, `settings:${scopedKey(key)}`);
+          return raw === null ? null : JSON.parse(raw) as T;
+        },
+        set: async <T,>(key: string, value: T) => {
+          await storage.setPluginData(pluginId, `settings:${scopedKey(key)}`, JSON.stringify(value));
+        },
+        remove: (key: string) => storage.deletePluginData(pluginId, `settings:${scopedKey(key)}`),
+      },
+      commands: {
+        register: (commandId, handler) => {
+          const fullId = `${pluginId}:${commandId}`;
+          if (this.commands.has(fullId)) throw new Error(`Command already registered: ${fullId}`);
+          this.commands.set(fullId, { owner: pluginId, handler });
+          const cleanup = () => this.commands.delete(fullId);
+          this.plugins.get(pluginId)?.cleanups.push(cleanup);
+          return cleanup;
+        },
+        execute: async commandId => {
+          const command = this.commands.get(commandId.includes(":") ? commandId : `${pluginId}:${commandId}`);
+          if (!command) return false;
+          await command.handler();
+          return true;
+        },
+      },
+      events: {
+        on: <T,>(name: string, listener: (payload: T) => void) => {
+          const listeners = this.events.get(name) ?? new Set();
+          listeners.add(listener as (payload: unknown) => void);
+          this.events.set(name, listeners);
+          const cleanup = () => listeners.delete(listener as (payload: unknown) => void);
+          this.plugins.get(pluginId)?.cleanups.push(cleanup);
+          return cleanup;
+        },
+        emit: <T,>(name: string, payload: T) => {
+          this.events.get(name)?.forEach(listener => listener(payload));
+        },
+      },
+      ui: {
+        registerPanel: panel => {
+          const fullId = `${pluginId}:${panel.id}`;
+          if (this.panels.has(fullId)) throw new Error(`Panel already registered: ${fullId}`);
+          this.panels.set(fullId, { ...panel, id: fullId, pluginId });
+          const cleanup = () => {
+            this.panels.delete(fullId);
+            this.notify();
+          };
+          this.plugins.get(pluginId)?.cleanups.push(cleanup);
+          this.notify();
+          return cleanup;
+        },
+      },
+    };
+  }
+}
+
+export const pluginRuntime = new PluginRuntime();
