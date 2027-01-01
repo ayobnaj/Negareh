@@ -653,3 +653,24 @@ button { color: inherit; font: inherit; }
   color: #c9c9c9;
   font-size: 11px;
 }
+
+/* Character Manager plugin */
+.character-plugin { display: flex; flex-direction: column; gap: 10px; }
+.character-form, .character-list { display: flex; flex-direction: column; gap: 6px; }
+.character-plugin input, .character-plugin textarea {
+  width: 100%; min-width: 0; padding: 6px 7px; color: #ddd;
+  background: #202020; border: 1px solid var(--border); border-radius: 4px;
+  font: inherit; font-size: 11px;
+}
+.character-plugin textarea { resize: vertical; line-height: 1.5; }
+.character-plugin button {
+  min-height: 26px; padding: 4px 8px; color: #ddd; background: #303030;
+  border: 1px solid #414141; border-radius: 4px; font-size: 10px; cursor: pointer;
+}
+.character-plugin button:disabled { opacity: .45; cursor: not-allowed; }
+.character-item { display: flex; flex-direction: column; gap: 5px; padding: 8px; background: var(--surface-raised); border: 1px solid var(--border); border-radius: 5px; }
+.character-item .character-delete { align-self: flex-end; color: #d99b94; }
+.character-message { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.character-error { margin: 0; color: #e49a91; font-size: 10px; overflow-wrap: anywhere; }
+.character-setting { display: flex; align-items: center; gap: 7px; font-size: 11px; }
+.character-setting input { accent-color: #aaa; }
