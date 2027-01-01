@@ -25,6 +25,7 @@ function CharacterPanel({ context }: { context: PluginContext }) {
 
   useEffect(() => {
     let active = true;
+    const unsubscribe = context.events.on<boolean>("character-settings-changed", value => setShowDescriptions(value));
     void Promise.all([
       context.storage.get<Character[]>(DATA_KEY),
       context.settings.get<CharacterSettings>(SETTINGS_KEY),
@@ -39,7 +40,7 @@ function CharacterPanel({ context }: { context: PluginContext }) {
         setLoaded(true);
       }
     });
-    return () => { active = false; };
+    return () => { active = false; unsubscribe(); };
   }, [context]);
 
   const persist = async (next: Character[]) => {
@@ -128,6 +129,7 @@ function CharacterSettings({ context }: { context: PluginContext }) {
   const update = (checked: boolean) => {
     setShowDescriptions(checked);
     void context.settings.set(SETTINGS_KEY, { showDescriptions: checked });
+    context.events.emit("character-settings-changed", checked);
   };
 
   if (!loaded) return <p className="character-message">Loading settings…</p>;
