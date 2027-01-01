@@ -196,3 +196,24 @@ button { color: inherit; font: inherit; }
   border-top: 1px solid var(--border);
   font-size: 10px;
 }
+
+.document-editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: min(100%, 820px);
+  min-width: 0;
+  min-height: 0;
+  padding: 42px 56px 20px;
+}
+
+.document-heading { flex: 0 0 auto; }
+
+.codemirror-host {
+  flex: 1;
+  min-height: 0;
+  margin-top: 12px;
+  overflow: hidden;
+}
+
+.codemirror-host .cm-editor { height: 100%; }
