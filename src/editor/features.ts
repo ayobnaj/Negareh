@@ -25,5 +25,6 @@ export interface EditorApi {
   getDialogues(): EditorDialogue[];
   focus(): void;
   insertText(text: string): void;
+  formatSelection(before: string, after?: string): void;
   replaceSelectionWithDialogue(speaker: string): void;
 }
