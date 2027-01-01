@@ -3,6 +3,7 @@ import type { DocumentRecord, FolderRecord, ReferenceResolution } from "../types
 
 export const storage = {
   listDocuments: () => invoke<DocumentRecord[]>("list_documents"),
+  getDocument: (id: string) => invoke<DocumentRecord>("get_document", { id }),
   listFolders: () => invoke<FolderRecord[]>("list_folders"),
   resolveReferences: (names: string[]) =>
     invoke<ReferenceResolution[]>("resolve_references", { names }),
