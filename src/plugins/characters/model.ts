@@ -105,3 +105,108 @@ export class CharacterRepository {
     return write;
   }
 }
+
+
+export interface CharacterRelationship {
+  id: string;
+  sourceCharacterId: string;
+  targetCharacterId: string;
+  type: string;
+  description: string;
+}
+
+const RELATIONSHIPS_KEY = "relationships";
+
+export function normalizeRelationshipType(value: string): string {
+  return value.normalize("NFKC").trim().replace(/\\s+/gu, " ").toLowerCase();
+}
+
+export function createCharacterRelationship(
+  characters: Character[],
+  sourceCharacterId: string,
+  targetCharacterId: string,
+  type: string,
+  description = "",
+): CharacterRelationship {
+  if (sourceCharacterId === targetCharacterId) {
+    throw new Error("A character cannot have a relationship with itself.");
+  }
+  const sourceExists = characters.some(character => character.id === sourceCharacterId);
+  const targetExists = characters.some(character => character.id === targetCharacterId);
+  if (!sourceExists || !targetExists) {
+    throw new Error("Both characters must exist before creating a relationship.");
+  }
+  const cleanType = type.trim().replace(/\\s+/gu, " ");
+  if (!cleanType) throw new Error("Relationship type cannot be empty.");
+  return {
+    id: crypto.randomUUID(),
+    sourceCharacterId,
+    targetCharacterId,
+    type: cleanType,
+    description: description.trim(),
+  };
+}
+
+export function findRelationshipConflict(
+  relationships: CharacterRelationship[],
+  candidate: Pick<CharacterRelationship, "sourceCharacterId" | "targetCharacterId" | "type">,
+  excludedId?: string,
+): CharacterRelationship | undefined {
+  const normalizedType = normalizeRelationshipType(candidate.type);
+  return relationships.find(relationship =>
+    relationship.id !== excludedId &&
+    relationship.sourceCharacterId === candidate.sourceCharacterId &&
+    relationship.targetCharacterId === candidate.targetCharacterId &&
+    normalizeRelationshipType(relationship.type) === normalizedType,
+  );
+}
+
+export function removeCharacterRelationships(
+  relationships: CharacterRelationship[],
+  characterId: string,
+): CharacterRelationship[] {
+  return relationships.filter(relationship =>
+    relationship.sourceCharacterId !== characterId &&
+    relationship.targetCharacterId !== characterId,
+  );
+}
+
+function isCharacterRelationship(value: unknown): value is CharacterRelationship {
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  return typeof record.id === "string" &&
+    typeof record.sourceCharacterId === "string" &&
+    typeof record.targetCharacterId === "string" &&
+    typeof record.type === "string" &&
+    typeof record.description === "string";
+}
+
+export class CharacterRelationshipRepository {
+  private pendingWrite: Promise<void> = Promise.resolve();
+
+  constructor(private readonly storage: CharacterStorage) {}
+
+  async load(characters: Character[]): Promise<CharacterRelationship[]> {
+    const saved = await this.storage.get<unknown>(RELATIONSHIPS_KEY);
+    if (!Array.isArray(saved)) return [];
+    const characterIds = new Set(characters.map(character => character.id));
+    return saved.filter(isCharacterRelationship).filter(relationship =>
+      relationship.sourceCharacterId !== relationship.targetCharacterId &&
+      characterIds.has(relationship.sourceCharacterId) &&
+      characterIds.has(relationship.targetCharacterId) &&
+      relationship.type.trim().length > 0,
+    );
+  }
+
+  save(relationships: CharacterRelationship[], characters: Character[]): Promise<void> {
+    const characterIds = new Set(characters.map(character => character.id));
+    const snapshot = relationships.filter(relationship =>
+      relationship.sourceCharacterId !== relationship.targetCharacterId &&
+      characterIds.has(relationship.sourceCharacterId) &&
+      characterIds.has(relationship.targetCharacterId),
+    ).map(relationship => ({ ...relationship }));
+    const write = this.pendingWrite.then(() => this.storage.set(RELATIONSHIPS_KEY, snapshot));
+    this.pendingWrite = write.catch(() => undefined);
+    return write;
+  }
+}
