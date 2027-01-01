@@ -1,15 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  BookOpen,
-  FilePlus2,
-  Files,
-  Folder,
-  FolderPlus,
-  PanelRight,
-  Settings,
+  BookOpen, FilePlus2, Files, Folder, FolderPlus, PanelRight, Settings,
 } from "lucide-react";
+import { CodeMirrorEditor } from "../editor/CodeMirrorEditor";
 import { storage } from "../services/storage";
 import type { DocumentRecord, FolderRecord } from "../types/storage";
+
+type SaveState = "idle" | "saving" | "saved" | "error";
 
 export default function App() {
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
@@ -18,12 +15,14 @@ export default function App() {
   const [documentContent, setDocumentContent] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<SaveState>("idle");
+  const savedContent = useRef("");
+  const openRequest = useRef(0);
 
   const refreshLibrary = useCallback(async () => {
     try {
       const [nextDocuments, nextFolders] = await Promise.all([
-        storage.listDocuments(),
-        storage.listFolders(),
+        storage.listDocuments(), storage.listFolders(),
       ]);
       setDocuments(nextDocuments);
       setFolders(nextFolders);
@@ -35,21 +34,49 @@ export default function App() {
     }
   }, []);
 
-  useEffect(() => {
-    void refreshLibrary();
-  }, [refreshLibrary]);
+  useEffect(() => { void refreshLibrary(); }, [refreshLibrary]);
 
   const openDocument = async (document: DocumentRecord) => {
+    const request = ++openRequest.current;
     setActiveDocument(document);
     setDocumentContent("");
+    savedContent.current = "";
+    setSaveState("idle");
     try {
       const content = await storage.readDocument(document.id);
+      if (request !== openRequest.current) return;
+      savedContent.current = content;
       setDocumentContent(content);
       setError(null);
     } catch (reason) {
+      if (request !== openRequest.current) return;
       setError(reason instanceof Error ? reason.message : String(reason));
     }
   };
+
+  useEffect(() => {
+    if (!activeDocument || documentContent === savedContent.current) return;
+    const documentId = activeDocument.id;
+    const content = documentContent;
+    const timer = window.setTimeout(async () => {
+      setSaveState("saving");
+      try {
+        await storage.writeDocument(documentId, content);
+        if (activeDocument?.id === documentId && documentContent === content) {
+          savedContent.current = content;
+          setSaveState("saved");
+          setError(null);
+          void refreshLibrary();
+        }
+      } catch (reason) {
+        if (activeDocument?.id === documentId && documentContent === content) {
+          setSaveState("error");
+          setError(reason instanceof Error ? reason.message : String(reason));
+        }
+      }
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, [activeDocument, documentContent, refreshLibrary]);
 
   const createDocument = async () => {
     try {
@@ -64,7 +91,6 @@ export default function App() {
   const createFolder = async () => {
     const name = window.prompt("Folder name");
     if (!name?.trim()) return;
-
     try {
       await storage.createFolder(name.trim());
       await refreshLibrary();
@@ -73,98 +99,58 @@ export default function App() {
     }
   };
 
+  const saveLabel = saveState === "saving" ? "Saving…" :
+    saveState === "saved" ? "Saved" : saveState === "error" ? "Save failed" : "Ready";
+
   return (
     <main className="app-shell">
       <header className="top-bar">
-        <div className="brand">
-          <BookOpen size={18} strokeWidth={1.8} />
-          <span>Negareh</span>
-        </div>
+        <div className="brand"><BookOpen size={18} strokeWidth={1.8} /><span>Negareh</span></div>
         <div className="top-bar-actions">
-          <button className="icon-button" type="button" aria-label="Settings" title="Settings">
-            <Settings size={17} />
-          </button>
+          <button className="icon-button" type="button" aria-label="Settings" title="Settings"><Settings size={17} /></button>
         </div>
       </header>
-
       <div className="workspace">
         <aside className="sidebar sidebar-left" aria-label="Files">
           <div className="sidebar-heading">
             <span>Files</span>
             <div className="sidebar-actions">
-              <button className="icon-button" type="button" onClick={() => void createDocument()} aria-label="New document" title="New document">
-                <FilePlus2 size={15} />
-              </button>
-              <button className="icon-button" type="button" onClick={() => void createFolder()} aria-label="New folder" title="New folder">
-                <FolderPlus size={15} />
-              </button>
+              <button className="icon-button" type="button" onClick={() => void createDocument()} aria-label="New document" title="New document"><FilePlus2 size={15} /></button>
+              <button className="icon-button" type="button" onClick={() => void createFolder()} aria-label="New folder" title="New folder"><FolderPlus size={15} /></button>
             </div>
           </div>
-
           <div className="file-list">
-            {loading ? (
-              <div className="empty-state">Loading library…</div>
-            ) : (
-              <>
-                {folders.map((folder) => (
-                  <div className="file-row folder-row" key={folder.id}>
-                    <Folder size={15} />
-                    <span>{folder.name}</span>
-                  </div>
-                ))}
-                {documents.map((document) => (
-                  <button
-                    className={`file-row document-row ${activeDocument?.id === document.id ? "is-active" : ""}`}
-                    key={document.id}
-                    type="button"
-                    onClick={() => void openDocument(document)}
-                    title={document.title}
-                  >
-                    <Files size={15} />
-                    <span>{document.title}</span>
-                  </button>
-                ))}
-                {folders.length === 0 && documents.length === 0 && (
-                  <div className="empty-state">No documents yet. Create one to start writing.</div>
-                )}
-              </>
-            )}
+            {loading ? <div className="empty-state">Loading library…</div> : <>
+              {folders.map(folder => <div className="file-row folder-row" key={folder.id}><Folder size={15} /><span>{folder.name}</span></div>)}
+              {documents.map(document => (
+                <button className={`file-row document-row ${activeDocument?.id === document.id ? "is-active" : ""}`} key={document.id} type="button" onClick={() => void openDocument(document)} title={document.title}>
+                  <Files size={15} /><span>{document.title}</span>
+                </button>
+              ))}
+              {folders.length === 0 && documents.length === 0 && <div className="empty-state">No documents yet. Create one to start writing.</div>}
+            </>}
           </div>
         </aside>
-
         <section className="editor-workspace" aria-label="Editor workspace">
           {activeDocument ? (
-            <div className="document-preview">
+            <div className="document-editor">
               <div className="document-heading">
                 <h1>{activeDocument.title}</h1>
-                <span>Markdown document</span>
+                <span>Markdown · CodeMirror 6</span>
               </div>
-              {documentContent ? (
-                <pre className="markdown-preview">{documentContent}</pre>
-              ) : (
-                <p className="empty-document">This document is empty.</p>
-              )}
+              <CodeMirrorEditor key={activeDocument.id} documentId={activeDocument.id} initialContent={documentContent} onChange={setDocumentContent} />
             </div>
           ) : (
-            <div className="welcome">
-              <BookOpen size={30} strokeWidth={1.4} />
-              <h1>Negareh</h1>
-              <p>Select a document or create a new one.</p>
-            </div>
+            <div className="welcome"><BookOpen size={30} strokeWidth={1.4} /><h1>Negareh</h1><p>Select a document or create a new one.</p></div>
           )}
         </section>
-
         <aside className="sidebar sidebar-right" aria-label="Plugin panels">
-          <div className="sidebar-heading">
-            <span>Panels</span>
-            <PanelRight size={16} />
-          </div>
+          <div className="sidebar-heading"><span>Panels</span><PanelRight size={16} /></div>
           <div className="empty-state">Plugin panels will appear here.</div>
         </aside>
       </div>
-
       <footer className="status-bar">
-        <span>{error ? "Storage error" : "Ready"}</span>
+        <span>{error ? "Storage error" : saveLabel}</span>
         <span>{error ?? (activeDocument ? activeDocument.title : "Negareh · Local")}</span>
       </footer>
     </main>
