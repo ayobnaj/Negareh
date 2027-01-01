@@ -105,7 +105,10 @@ function RelationshipGraphPanel({ context }: { context: PluginContext }) {
     if (!characters.some(character => character.id === sourceCharacterId)) {
       setSourceCharacterId(characters[0].id);
     }
-    if (!characters.some(character => character.id === targetCharacterId)) {
+    if (
+      !characters.some(character => character.id === targetCharacterId) ||
+      targetCharacterId === sourceCharacterId
+    ) {
       setTargetCharacterId(characters.find(character => character.id !== sourceCharacterId)?.id ?? "");
     }
   }, [characters, selectedCharacterId, sourceCharacterId, targetCharacterId]);
@@ -192,16 +195,23 @@ function RelationshipGraphPanel({ context }: { context: PluginContext }) {
               if (!source || !target) return null;
               const sourceCharacter = characterById.get(relationship.sourceCharacterId);
               const targetCharacter = characterById.get(relationship.targetCharacterId);
-              const middleX = (source.x + target.x) / 2;
-              const middleY = (source.y + target.y) / 2 - 8;
+              const deltaX = target.x - source.x;
+              const deltaY = target.y - source.y;
+              const distance = Math.hypot(deltaX, deltaY) || 1;
+              const sourceX = source.x + (deltaX / distance) * 34;
+              const sourceY = source.y + (deltaY / distance) * 34;
+              const targetX = target.x - (deltaX / distance) * 38;
+              const targetY = target.y - (deltaY / distance) * 38;
+              const middleX = (sourceX + targetX) / 2;
+              const middleY = (sourceY + targetY) / 2 - 8;
               return (
                 <g key={relationship.id}>
                   <line
                     className="relationship-edge"
-                    x1={source.x}
-                    y1={source.y}
-                    x2={target.x}
-                    y2={target.y}
+                    x1={sourceX}
+                    y1={sourceY}
+                    x2={targetX}
+                    y2={targetY}
                     markerEnd="url(#relationship-graph-arrow)"
                   />
                   <text className="relationship-edge-label" x={middleX} y={middleY}>
