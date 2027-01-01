@@ -109,6 +109,12 @@ Recognize dialogue such as:
 
 Support dialogue editing. Pressing Enter must allow the user to exit dialogue mode.
 
+### Stable Document Links
+
+Persistent document links use Markdown link syntax with an internal URI:
+`[Visible title](negareh://document/{document-id})`.
+The target must use the stable document ID, not the mutable title. The editor API must expose link lookup, insertion, and conversion from an existing `@reference`.
+
 ### Reference System
 
 Support references such as:
@@ -160,6 +166,10 @@ Responsible for mount, update, unmount, cleanup, panel/tool management, and prev
 | References API | Access to text references |
 
 Each plugin must have its own settings, accessible through the main application settings page. Supported categories are feature enable/disable, appearance, performance, and data-related settings.
+
+### Plugin Runtime Integration
+
+The Plugin API must expose document operations, plugin-scoped storage, plugin settings, commands, events, editor access, and UI panel registration. The Plugin Host owns panel lifecycle and cleanup. The runtime must activate and deactivate trusted internal plugins and isolate plugin activation failures from the application shell. Plugins may use the active Editor API, but the editor must remain functional without plugins.
 
 ### Plugin Structure
 
