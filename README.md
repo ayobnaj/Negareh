@@ -70,3 +70,21 @@ The Rust storage layer exposes a batch `resolve_references(names)` command throu
 - `unresolved`: no document matches.
 
 Results include stable document IDs. The resolver does not modify Markdown text or create links. Popup presentation and user-driven link insertion are separate future work.
+
+
+### Stable document links
+
+A resolved `@reference` can be converted from the reference popup into a standard Markdown link with an internal stable target: `[Visible title](negareh://document/{document-id})`. The target uses the document UUID, not its title, so renaming the document does not change the stored target. The editor API can enumerate these links, find a link at a document position, convert a reference into a stable link, and insert a stable link. The Rust storage service can retrieve a document by ID. Existing plain-text references remain title-resolved until the user creates a stable link.
+
+### Plugin API and runtime
+
+The internal plugin API is defined under `src/plugins/`. It provides:
+- Document list, lookup, read, and write operations.
+- Plugin-scoped persistent storage and settings, backed by the SQLite `plugin_data` table.
+- Plugin command registration and execution.
+- Application event subscriptions and publishing.
+- Plugin panel registration with automatic cleanup.
+- Plugin activation, deactivation, lifecycle status, and error isolation.
+- A live reference to the active CodeMirror `EditorApi`.
+
+The Plugin Host renders panels registered by enabled plugins in the right sidebar. Plugins are trusted internal code and are registered by the application; external plugin discovery or marketplace execution is not implemented.
