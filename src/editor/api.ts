@@ -66,7 +66,7 @@ export function createEditorApi(view: EditorView): EditorApi {
 
   const insertDocumentLink = (documentId: string, label: string): void => {
     if (view.state.facet(EditorState.readOnly)) return;
-    const safeLabel = label.replace(/[\\\\\\]]/gu, "").trim();
+    const safeLabel = label.split("\\\\").join("").split("]").join("").trim();
     if (!safeLabel || !/^[a-zA-Z0-9-]+$/u.test(documentId)) return;
     view.dispatch(view.state.replaceSelection(`[${safeLabel}](negareh://document/${documentId})`));
     view.focus();
