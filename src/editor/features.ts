@@ -29,6 +29,10 @@ export interface EditorDialogue {
 export interface EditorApi {
   getReferences(): EditorReference[];
   getReferenceAt(position: number): EditorReference | null;
+  getDocumentLinks(): EditorDocumentLink[];
+  getDocumentLinkAt(position: number): EditorDocumentLink | null;
+  linkReference(reference: EditorReference, documentId: string): boolean;
+  insertDocumentLink(documentId: string, label: string): void;
   onReferenceHover(listener: (event: EditorReferenceEvent | null) => void): () => void;
   onReferenceClick(listener: (event: EditorReferenceEvent) => void): () => void;
   getHashtags(): EditorHashtag[];
