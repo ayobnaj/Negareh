@@ -3,11 +3,19 @@ import {
   Bold, BookOpen, Code, FilePlus2, Files, Folder, FolderPlus, Heading1, Italic, List, MessageSquareText, PanelRight, Quote, Settings,
 } from "lucide-react";
 import { CodeMirrorEditor } from "../editor/CodeMirrorEditor";
-import type { EditorApi, EditorMode } from "../editor/features";
+import type { EditorApi, EditorMode, EditorReferenceEvent } from "../editor/features";
 import { storage } from "../services/storage";
-import type { DocumentRecord, FolderRecord } from "../types/storage";
+import type { DocumentRecord, FolderRecord, ReferenceResolution } from "../types/storage";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
+
+interface ReferencePopupState {
+  reference: EditorReferenceEvent["reference"];
+  resolution: ReferenceResolution | null;
+  x: number;
+  y: number;
+  loading: boolean;
+}
 
 function countWords(content: string): number {
   const trimmed = content.trim();
@@ -25,7 +33,10 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
+  const [referencePopup, setReferencePopup] = useState<ReferencePopupState | null>(null);
   const editorApi = useRef<EditorApi | null>(null);
+  const referenceSubscriptions = useRef<Array<() => void>>([]);
+  const referenceRequest = useRef(0);
   const savedContent = useRef("");
   const openRequest = useRef(0);
   const activeDocumentId = useRef<string | null>(null);
@@ -51,6 +62,7 @@ export default function App() {
   useEffect(() => { void refreshLibrary(); }, [refreshLibrary]);
 
   const openDocument = async (document: DocumentRecord) => {
+    setReferencePopup(null);
     const request = ++openRequest.current;
     setActiveDocument(document);
     setDocumentContent("");
@@ -69,6 +81,85 @@ export default function App() {
       setError(reason instanceof Error ? reason.message : String(reason));
     }
   };
+
+  const showReference = async (event: EditorReferenceEvent | null) => {
+    const request = ++referenceRequest.current;
+    if (!event) {
+      setReferencePopup(null);
+      return;
+    }
+
+    setReferencePopup({
+      reference: event.reference,
+      resolution: null,
+      x: event.clientX,
+      y: event.clientY,
+      loading: true,
+    });
+
+    try {
+      const [resolution] = await storage.resolveReferences([event.reference.name]);
+      if (request !== referenceRequest.current) return;
+      setReferencePopup({
+        reference: event.reference,
+        resolution: resolution ?? null,
+        x: event.clientX,
+        y: event.clientY,
+        loading: false,
+      });
+    } catch (reason) {
+      if (request !== referenceRequest.current) return;
+      setReferencePopup({
+        reference: event.reference,
+        resolution: null,
+        x: event.clientX,
+        y: event.clientY,
+        loading: false,
+      });
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+  };
+
+  const handleReferenceClick = async (event: EditorReferenceEvent) => {
+    const request = ++referenceRequest.current;
+    try {
+      const [resolution] = await storage.resolveReferences([event.reference.name]);
+      if (request !== referenceRequest.current || !resolution) return;
+      if (resolution.status === "resolved" && resolution.matches[0]) {
+        await openDocument(resolution.matches[0]);
+        return;
+      }
+      setReferencePopup({
+        reference: event.reference,
+        resolution,
+        x: event.clientX,
+        y: event.clientY,
+        loading: false,
+      });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+  };
+
+  const attachEditorApi = (api: EditorApi | null) => {
+    referenceSubscriptions.current.forEach(unsubscribe => unsubscribe());
+    referenceSubscriptions.current = [];
+    editorApi.current = api;
+    if (!api) {
+      setReferencePopup(null);
+      return;
+    }
+    referenceSubscriptions.current = [
+      api.onReferenceHover(event => { void showReference(event); }),
+      api.onReferenceClick(event => { void handleReferenceClick(event); }),
+    ];
+  };
+
+  useEffect(() => () => {
+    referenceSubscriptions.current.forEach(unsubscribe => unsubscribe());
+    referenceSubscriptions.current = [];
+    referenceRequest.current += 1;
+  }, []);
 
   useEffect(() => {
     if (!activeDocument || documentContent === savedContent.current) return;
@@ -205,7 +296,7 @@ export default function App() {
                 initialContent={editorInitialContent}
                 mode={editorMode}
                 onChange={setDocumentContent}
-                onEditorReady={api => { editorApi.current = api; }}
+                onEditorReady={attachEditorApi}
               />
             </div>
           ) : (
@@ -217,6 +308,49 @@ export default function App() {
           <div className="empty-state">Plugin panels will appear here.</div>
         </aside>
       </div>
+      {referencePopup && (
+        <div
+          className="reference-popup"
+          data-reference-popup
+          role="dialog"
+          aria-label={`Reference: ${referencePopup.reference.name}`}
+          style={{ left: referencePopup.x + 12, top: referencePopup.y + 18 }}
+          onMouseLeave={() => setReferencePopup(null)}
+        >
+          <div className="reference-popup-title">@{referencePopup.reference.name}</div>
+          {referencePopup.loading ? (
+            <div className="reference-popup-message">Checking documents…</div>
+          ) : referencePopup.resolution?.status === "resolved" ? (
+            <button
+              className="reference-popup-result"
+              type="button"
+              onClick={() => void openDocument(referencePopup.resolution!.matches[0])}
+            >
+              <Files size={14} />
+              <span>{referencePopup.resolution.matches[0]?.title}</span>
+              <small>Open document</small>
+            </button>
+          ) : referencePopup.resolution?.status === "ambiguous" ? (
+            <div className="reference-popup-options">
+              <div className="reference-popup-message">Several documents match. Choose one:</div>
+              {referencePopup.resolution.matches.map(document => (
+                <button
+                  className="reference-popup-result"
+                  key={document.id}
+                  type="button"
+                  onClick={() => void openDocument(document)}
+                >
+                  <Files size={14} />
+                  <span>{document.title}</span>
+                  <small>Open</small>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="reference-popup-message">No document matches this reference.</div>
+          )}
+        </div>
+      )}
       <footer className="status-bar">
         <span>{error ? "Storage error" : saveLabel}</span>
         <span className="status-details">
