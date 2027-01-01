@@ -1,9 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { DocumentRecord, FolderRecord } from "../types/storage";
+import type { DocumentRecord, FolderRecord, ReferenceResolution } from "../types/storage";
 
 export const storage = {
   listDocuments: () => invoke<DocumentRecord[]>("list_documents"),
   listFolders: () => invoke<FolderRecord[]>("list_folders"),
+  resolveReferences: (names: string[]) =>
+    invoke<ReferenceResolution[]>("resolve_references", { names }),
   createDocument: (title: string, folderId: string | null = null) =>
     invoke<DocumentRecord>("create_document", { title, folderId }),
   createFolder: (name: string, parentId: string | null = null) =>
