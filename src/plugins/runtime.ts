@@ -4,6 +4,7 @@ import type {
   NegarehPlugin,
   PluginContext,
   PluginPanelDefinition,
+  PluginSettingsDefinition,
   PluginRuntimeEntry,
 } from "./types";
 
@@ -19,6 +20,7 @@ export class PluginRuntime {
   private readonly commands = new Map<string, { owner: string; handler: () => void | Promise<void> }>();
   private readonly events = new Map<string, Set<(payload: unknown) => void>>();
   private readonly panels = new Map<string, PluginPanelDefinition & { pluginId: string }>();
+  private readonly settings = new Map<string, PluginSettingsDefinition & { pluginId: string }>();
   private readonly listeners = new Set<() => void>();
   private editor: EditorApi | null = null;
 
@@ -37,6 +39,13 @@ export class PluginRuntime {
 
   getPanels(): Array<PluginPanelDefinition & { pluginId: string }> {
     return [...this.panels.values()];
+  }
+
+  getSettingsPanels(): Array<PluginSettingsDefinition & { pluginId: string; context: PluginContext }> {
+    return [...this.settings.values()].flatMap(settings => {
+      const context = this.plugins.get(settings.pluginId)?.context;
+      return context ? [{ ...settings, context }] : [];
+    });
   }
 
   register(plugin: NegarehPlugin): void {
@@ -107,6 +116,9 @@ export class PluginRuntime {
     for (const [panelId, panel] of this.panels) {
       if (panel.pluginId === pluginId) this.panels.delete(panelId);
     }
+    for (const [settingsId, settings] of this.settings) {
+      if (settings.pluginId === pluginId) this.settings.delete(settingsId);
+    }
   }
 
   private createContext(pluginId: string): PluginContext {
@@ -176,6 +188,18 @@ export class PluginRuntime {
         },
       },
       ui: {
+        registerSettings: settings => {
+          const fullId = `${pluginId}:settings`;
+          if (this.settings.has(fullId)) throw new Error(`Settings UI already registered: ${fullId}`);
+          this.settings.set(fullId, { ...settings, pluginId });
+          const cleanup = () => {
+            this.settings.delete(fullId);
+            this.notify();
+          };
+          this.plugins.get(pluginId)?.cleanups.push(cleanup);
+          this.notify();
+          return cleanup;
+        },
         registerPanel: panel => {
           const fullId = `${pluginId}:${panel.id}`;
           if (this.panels.has(fullId)) throw new Error(`Panel already registered: ${fullId}`);
