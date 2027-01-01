@@ -366,7 +366,7 @@ export const characterPlugin: NegarehPlugin = {
   manifest: {
     id: "negareh.characters",
     name: "Character Manager",
-    version: "1.1.0",
+    version: "1.2.0",
     description: "Create and manage character profiles for your writing projects.",
   },
   activate(context) {
