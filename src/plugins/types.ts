@@ -99,7 +99,7 @@ export interface NegarehPlugin {
   deactivate?(): void | Promise<void>;
 }
 
-export type PluginStatus = "disabled" | "activating" | "enabled" | "error";
+export type PluginStatus = "disabled" | "activating" | "enabled" | "deactivating" | "error";
 
 export interface PluginRuntimeEntry {
   manifest: PluginManifest;
