@@ -93,3 +93,8 @@ The Plugin Host renders panels registered by enabled plugins in the right sideba
 ### Plugin Manager
 
 The right sidebar includes the internal Plugin Manager. It lists plugins registered by the application, shows their runtime state and activation errors, and allows each plugin to be enabled, disabled, or retried after an activation error. The manager does not load external plugins. The first registered feature plugin is Character Manager. It provides character creation, inline editing of names, roles and descriptions, deletion, and a plugin-specific setting to show or hide descriptions. Character records and settings use the plugin-scoped SQLite storage API. The panel can insert character `@name` references into the active editor and display matching character details when the user clicks a reference. The editor remains responsible for parsing and detecting references; the plugin consumes the Editor API. Its panel and settings view are registered through the Plugin UI API and are removed when the plugin is disabled.
+
+
+### Character data model
+
+Character Manager keeps its data model and persistence logic in `src/plugins/characters/model.ts`, separate from its React panel. Each character has a stable ID, name, role, and description. Name comparison uses Unicode normalization, Persian Yeh/Kaf normalization, whitespace folding, and case-insensitive matching. New characters and renamed characters cannot use a name that already belongs to another record. Search matches normalized text in the name, role, and description. Existing character records are loaded from the same plugin-scoped storage key, so this change does not require a data migration. Profile edits are committed when a field loses focus; queued writes preserve save order.
