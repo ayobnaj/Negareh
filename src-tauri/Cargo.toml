@@ -16,4 +16,5 @@ tauri-build = { version = "2", features = [] }
 rusqlite = { version = "0.32", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
+tempfile = "3"
 uuid = { version = "1", features = ["v4"] }
