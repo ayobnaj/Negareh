@@ -1,4 +1,5 @@
 export { PluginHost } from "./PluginHost";
+export { PluginManager } from "./PluginManager";
 export { PluginRuntime, pluginRuntime } from "./runtime";
 export type {
   NegarehPlugin,
