@@ -145,7 +145,7 @@ export default function App() {
                 <h1>{activeDocument.title}</h1>
                 <span>Markdown · CodeMirror 6</span>
               </div>
-              <CodeMirrorEditor key={activeDocument.id} documentId={activeDocument.id} initialContent={editorInitialContent} onChange={setDocumentContent} />
+              <CodeMirrorEditor key={activeDocument.id} initialContent={editorInitialContent} onChange={setDocumentContent} />
             </div>
           ) : (
             <div className="welcome"><BookOpen size={30} strokeWidth={1.4} /><h1>Negareh</h1><p>Select a document or create a new one.</p></div>
