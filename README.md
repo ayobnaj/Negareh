@@ -98,3 +98,8 @@ The right sidebar includes the internal Plugin Manager. It lists plugins registe
 ### Character data model
 
 Character Manager keeps its data model and persistence logic in `src/plugins/characters/model.ts`, separate from its React panel. Each character has a stable ID, name, role, and description. Name comparison uses Unicode normalization, Persian Yeh/Kaf normalization, whitespace folding, and case-insensitive matching. New characters and renamed characters cannot use a name that already belongs to another record. Search matches normalized text in the name, role, and description. Existing character records are loaded from the same plugin-scoped storage key, so this change does not require a data migration. Profile edits are committed when a field loses focus; queued writes preserve save order.
+
+
+### Character relationships
+
+The character data layer also defines directed relationships between character IDs. Relationship records have stable IDs, a source character, a target character, a required type, and an optional description. Relationship types are free-form labels so a project can use its own terminology. The model rejects self-links, missing character endpoints, and duplicate relationships with the same direction and normalized type. Relationships are stored under a separate plugin-scoped key and are filtered when loaded if either endpoint no longer exists. Removing a character from the model can also remove every relationship connected to that character.
