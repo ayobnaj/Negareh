@@ -1,0 +1,61 @@
+//! Tauri commands exposed to the desktop UI.
+
+use tauri::State;
+
+use crate::storage::{DocumentRecord, FolderRecord, Storage};
+
+#[tauri::command]
+pub fn create_document(
+    storage: State<'_, Storage>,
+    title: String,
+    folder_id: Option<String>,
+) -> Result<DocumentRecord, String> {
+    storage.create_document(title, folder_id)
+}
+
+#[tauri::command]
+pub fn list_documents(storage: State<'_, Storage>) -> Result<Vec<DocumentRecord>, String> {
+    storage.list_documents()
+}
+
+#[tauri::command]
+pub fn read_document(storage: State<'_, Storage>, id: String) -> Result<String, String> {
+    storage.read_document(id)
+}
+
+#[tauri::command]
+pub fn write_document(
+    storage: State<'_, Storage>,
+    id: String,
+    content: String,
+) -> Result<i64, String> {
+    storage.write_document(id, content)
+}
+
+#[tauri::command]
+pub fn rename_document(
+    storage: State<'_, Storage>,
+    id: String,
+    title: String,
+) -> Result<(), String> {
+    storage.rename_document(id, title)
+}
+
+#[tauri::command]
+pub fn delete_document(storage: State<'_, Storage>, id: String) -> Result<(), String> {
+    storage.delete_document(id)
+}
+
+#[tauri::command]
+pub fn create_folder(
+    storage: State<'_, Storage>,
+    name: String,
+    parent_id: Option<String>,
+) -> Result<FolderRecord, String> {
+    storage.create_folder(name, parent_id)
+}
+
+#[tauri::command]
+pub fn list_folders(storage: State<'_, Storage>) -> Result<Vec<FolderRecord>, String> {
+    storage.list_folders()
+}
