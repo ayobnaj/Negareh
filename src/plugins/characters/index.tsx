@@ -15,6 +15,42 @@ import {
 
 const SETTINGS_KEY = "preferences";
 
+function CharacterItem({
+  character, showDescriptions, onCommit, onDelete,
+}: {
+  character: Character;
+  showDescriptions: boolean;
+  onCommit: (id: string, changes: Partial<Pick<Character, "name" | "role" | "description">>) => boolean;
+  onDelete: (id: string) => void;
+}) {
+  const [name, setName] = useState(character.name);
+  const [role, setRole] = useState(character.role);
+  const [description, setDescription] = useState(character.description);
+  useEffect(() => {
+    setName(character.name);
+    setRole(character.role);
+    setDescription(character.description);
+  }, [character.name, character.role, character.description]);
+  return (
+    <article className="character-item">
+      <input value={name} aria-label="Character name" onChange={event => setName(event.target.value)}
+        onBlur={() => {
+          const cleanName = name.trim().replace(/\\s+/gu, " ");
+          if (cleanName && onCommit(character.id, { name: cleanName })) setName(cleanName);
+        }} />
+      <input value={role} aria-label="Character role" placeholder="Role"
+        onChange={event => setRole(event.target.value)}
+        onBlur={() => onCommit(character.id, { role: role.trim() })} />
+      {showDescriptions && (
+        <textarea value={description} aria-label="Character description" placeholder="Description" rows={2}
+          onChange={event => setDescription(event.target.value)}
+          onBlur={() => onCommit(character.id, { description })} />
+      )}
+      <button type="button" className="character-delete" onClick={() => onDelete(character.id)}>Delete</button>
+    </article>
+  );
+}
+
 function CharacterPanel({ context }: { context: PluginContext }) {
   const repository = useMemo(() => new CharacterRepository(context.storage), [context]);
   const [characters, setCharacters] = useState<Character[]>([]);
@@ -90,20 +126,22 @@ function CharacterPanel({ context }: { context: PluginContext }) {
     }
   };
 
-  const editCharacter = (id: string, changes: Partial<Pick<Character, "name" | "role" | "description">>) => {
+  const editCharacter = (id: string, changes: Partial<Pick<Character, "name" | "role" | "description">>): boolean => {
     if (changes.name !== undefined) {
       const cleanName = changes.name.trim().replace(/\\s+/gu, " ");
       if (!cleanName) {
         setError("Character name cannot be empty.");
-        return;
+        return false;
       }
       if (findCharacterNameConflict(characters, cleanName, id)) {
         setError("A character with this name already exists.");
-        return;
+        return false;
       }
       changes = { ...changes, name: cleanName };
     }
+    setError(null);
     void persist(updateCharacter(characters, id, changes));
+    return true;
   };
 
   if (!loaded) return <div className="character-message">Loading characters…</div>;
@@ -157,29 +195,13 @@ function CharacterPanel({ context }: { context: PluginContext }) {
       ) : (
         <div className="character-list">
           {visibleCharacters.map(character => (
-            <article className="character-item" key={character.id}>
-              <input
-                value={character.name}
-                aria-label="Character name"
-                onChange={event => editCharacter(character.id, { name: event.target.value })}
-              />
-              <input
-                value={character.role}
-                aria-label="Character role"
-                placeholder="Role"
-                onChange={event => editCharacter(character.id, { role: event.target.value })}
-              />
-              {showDescriptions && (
-                <textarea
-                  value={character.description}
-                  aria-label="Character description"
-                  placeholder="Description"
-                  rows={2}
-                  onChange={event => editCharacter(character.id, { description: event.target.value })}
-                />
-              )}
-              <button type="button" className="character-delete" onClick={() => void persist(removeCharacter(characters, character.id))}>Delete</button>
-            </article>
+            <CharacterItem
+              key={character.id}
+              character={character}
+              showDescriptions={showDescriptions}
+              onCommit={editCharacter}
+              onDelete={id => void persist(removeCharacter(characters, id))}
+            />
           ))}
         </div>
       )}
