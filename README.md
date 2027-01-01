@@ -49,6 +49,6 @@ Negareh initializes its data inside the operating system's application data dire
 - `documents/`: Markdown document bodies. Each document uses an internal identifier as its file name.
 - `plugins/`: reserved for plugin-owned files.
 
-The Rust storage layer exposes Tauri commands for document and folder creation, listing, reading, writing, renaming, and deletion. The current Files panel can list documents and folders, create documents and folders, and open Markdown content in a read-only preview. Editing will be connected through CodeMirror 6 in the editor implementation phase.
+The Rust storage layer exposes Tauri commands for document and folder creation, listing, reading, writing, renaming, and deletion. The Files panel can list documents and folders, create documents and folders, and open Markdown files in CodeMirror 6. Editor changes are saved automatically after a short debounce. Markdown parsing and editor state remain inside the editor subsystem.
 
 The implementation scope and architectural boundaries are defined in [RUST-CORE-SPEC.md](./RUST-CORE-SPEC.md).
