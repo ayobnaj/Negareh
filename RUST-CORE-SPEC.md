@@ -274,3 +274,19 @@ A character record contains:
 - `description`: optional description.
 
 Name matching must normalize Unicode, Persian Yeh and Kaf variants, repeated whitespace, and letter case. Prevent a new or renamed character from using a normalized name that belongs to another character. Search must match the normalized name, role, and description. Keep character records in the existing plugin-scoped storage key. Preserve existing records without requiring a migration for this model separation. Serialize writes so an older save cannot overwrite a newer edit.
+
+
+## 15. Character Relationships
+
+Character Manager defines relationship data independently from the relationship-graph UI plugin.
+
+A relationship record contains:
+- `id`: stable unique identifier.
+- `sourceCharacterId`: ID of the character from which the relationship is defined.
+- `targetCharacterId`: ID of the related character.
+- `type`: required, project-defined relationship label.
+- `description`: optional detail.
+
+Relationships are directed. A reverse relationship is a separate record. The model must reject self-links, missing character endpoints, empty types, and duplicate records with the same source, target, and normalized type. Different relationship types between the same two characters are valid.
+
+Store relationships in a separate plugin-scoped storage key. On load, ignore records with invalid endpoints or invalid structure. When a character is removed, remove relationships that refer to that character. The relationship graph and its visual layout remain a separate plugin; the character data model must not depend on that UI.
