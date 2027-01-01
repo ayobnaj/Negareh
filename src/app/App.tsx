@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Bold, BookOpen, Code, FilePlus2, Files, Folder, FolderInput, FolderPlus, Heading1, Italic, List, MessageSquareText, PanelRight, Pencil, Quote, Settings, Trash2,
+  Bold, BookOpen, Code, FilePlus2, Files, Folder, FolderInput, FolderPlus, Heading1, Italic, List, MessageSquareText, PanelRight, Pencil, Quote, Settings, Trash2, Link2,
 } from "lucide-react";
 import { CodeMirrorEditor } from "../editor/CodeMirrorEditor";
 import type { EditorApi, EditorMode, EditorReferenceEvent } from "../editor/features";
@@ -118,6 +118,15 @@ export default function App() {
         loading: false,
       });
       setError(reason instanceof Error ? reason.message : String(reason));
+    }
+  };
+
+  const createStableReferenceLink = (document: DocumentRecord) => {
+    const reference = referencePopup?.reference;
+    if (!reference || !editorApi.current) return;
+    if (editorApi.current.linkReference(reference, document.id)) {
+      setReferencePopup(null);
+      referenceRequest.current += 1;
     }
   };
 
@@ -399,29 +408,47 @@ export default function App() {
           {referencePopup.loading ? (
             <div className="reference-popup-message">Checking documents…</div>
           ) : referencePopup.resolution?.status === "resolved" ? (
-            <button
-              className="reference-popup-result"
-              type="button"
-              onClick={() => void openDocument(referencePopup.resolution!.matches[0])}
-            >
-              <Files size={14} />
-              <span>{referencePopup.resolution.matches[0]?.title}</span>
-              <small>Open document</small>
-            </button>
+            <div className="reference-popup-options">
+              <button
+                className="reference-popup-result"
+                type="button"
+                onClick={() => void openDocument(referencePopup.resolution!.matches[0])}
+              >
+                <Files size={14} />
+                <span>{referencePopup.resolution.matches[0]?.title}</span>
+                <small>Open</small>
+              </button>
+              <button
+                className="reference-popup-result"
+                type="button"
+                onClick={() => createStableReferenceLink(referencePopup.resolution!.matches[0])}
+              >
+                <Link2 size={14} />
+                <span>Create permanent link</span>
+              </button>
+            </div>
           ) : referencePopup.resolution?.status === "ambiguous" ? (
             <div className="reference-popup-options">
               <div className="reference-popup-message">Several documents match. Choose one:</div>
               {referencePopup.resolution.matches.map(document => (
-                <button
-                  className="reference-popup-result"
-                  key={document.id}
-                  type="button"
-                  onClick={() => void openDocument(document)}
-                >
-                  <Files size={14} />
-                  <span>{document.title}</span>
-                  <small>Open</small>
-                </button>
+                <div className="reference-popup-choice" key={document.id}>
+                  <button
+                    className="reference-popup-result"
+                    type="button"
+                    onClick={() => void openDocument(document)}
+                  >
+                    <Files size={14} />
+                    <span>{document.title}</span>
+                    <small>Open</small>
+                  </button>
+                  <button
+                    className="reference-popup-link"
+                    type="button"
+                    title={`Create permanent link to ${document.title}`}
+                    aria-label={`Create permanent link to ${document.title}`}
+                    onClick={() => createStableReferenceLink(document)}
+                  ><Link2 size={13} /></button>
+                </div>
               ))}
             </div>
           ) : (
