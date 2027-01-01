@@ -169,7 +169,7 @@ Each plugin must have its own settings, accessible through the main application 
 
 ### Plugin Runtime Integration
 
-The Plugin API must expose document operations, plugin-scoped storage, plugin settings, commands, events, editor access, and UI panel registration. The Plugin Host owns panel lifecycle and cleanup. The runtime must activate and deactivate trusted internal plugins and isolate plugin activation failures from the application shell. Plugins may use the active Editor API, but the editor must remain functional without plugins.
+The Plugin API must expose document operations, plugin-scoped storage, plugin settings, commands, events, editor access, and UI panel registration. The editor API must support persistent internal document links and link navigation by stable document ID. The Plugin Host owns panel lifecycle and cleanup. The runtime must activate and deactivate trusted internal plugins and isolate plugin activation failures from the application shell. Plugins may use the active Editor API, but the editor must remain functional without plugins.
 
 ### Plugin Structure
 
