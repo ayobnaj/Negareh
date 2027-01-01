@@ -28,7 +28,11 @@ pub fn run() {
             commands::rename_document,
             commands::delete_document,
             commands::create_folder,
-            commands::list_folders
+            commands::list_folders,
+            commands::rename_folder,
+            commands::move_folder,
+            commands::delete_folder,
+            commands::move_document
         ])
         .run(tauri::generate_context!())
         .expect("error while running Negareh");
