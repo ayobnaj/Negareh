@@ -48,6 +48,21 @@ export function createEditorApi(view: EditorView): EditorApi {
     },
     focus: () => view.focus(),
     insertText: text => view.dispatch(view.state.replaceSelection(text)),
+    formatSelection(before, after = before) {
+      const selection = view.state.selection.main;
+      const selectedText = view.state.sliceDoc(selection.from, selection.to);
+      const insertedText = `${before}${selectedText}${after}`;
+      const cursorStart = selection.from + before.length;
+      const cursorEnd = cursorStart + selectedText.length;
+      view.dispatch({
+        changes: { from: selection.from, to: selection.to, insert: insertedText },
+        selection: {
+          anchor: selectedText ? cursorStart : cursorStart,
+          head: selectedText ? cursorEnd : cursorStart,
+        },
+      });
+      view.focus();
+    },
     replaceSelectionWithDialogue(speaker) {
       const selectedText = view.state.sliceDoc(
         view.state.selection.main.from,
