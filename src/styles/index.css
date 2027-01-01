@@ -680,3 +680,7 @@ button { color: inherit; font: inherit; }
 .character-reference-list { display: flex; flex-wrap: wrap; gap: 5px; }
 .character-reference-list button { min-height: 24px; padding: 3px 7px; color: var(--text); background: var(--surface-raised); border: 1px solid var(--border); border-radius: 4px; font-size: 10px; cursor: pointer; }
 .character-reference-list button:disabled { opacity: .45; cursor: not-allowed; }
+
+.character-selected-reference { display: flex; flex-direction: column; gap: 4px; padding: 8px; background: var(--surface-raised); border: 1px solid var(--border); border-radius: 5px; font-size: 11px; }
+.character-selected-reference strong { color: var(--text); }
+.character-selected-reference span, .character-selected-reference p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
