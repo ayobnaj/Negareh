@@ -93,7 +93,7 @@ export function PluginManager() {
                 ><Settings2 size={13} /></button>
               )}
               <button
-                className={`plugin-toggle ${enabled ? "is-enabled" : ""}`
+                className={`plugin-toggle ${enabled ? "is-enabled" : ""}`}
                 type="button"
                 disabled={busy}
                 aria-pressed={enabled}
