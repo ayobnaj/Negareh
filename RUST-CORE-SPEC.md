@@ -164,12 +164,14 @@ Responsible for mount, update, unmount, cleanup, panel/tool management, and prev
 | Events API | Application event access |
 | UI API | Panel and tool creation |
 | References API | Access to text references |
+| Services API | Typed service registration, discovery, and availability notifications |
+| Character Data API | Character and directed relationship data access |
 
 Each plugin must have its own settings, accessible through the main application settings page. Supported categories are feature enable/disable, appearance, performance, and data-related settings.
 
 ### Plugin Runtime Integration
 
-The Plugin API must expose document operations, plugin-scoped storage, plugin settings, commands, events, editor access, UI panel registration, and plugin-specific settings UI registration. Each enabled plugin may register one settings view. The Plugin Manager opens that view and provides its plugin context. Settings UI registrations must be removed when the plugin is disabled. The editor API must support persistent internal document links and link navigation by stable document ID. The Plugin Host owns panel lifecycle and cleanup. The runtime must activate and deactivate trusted internal plugins and isolate plugin activation failures from the application shell. Plugins may use the active Editor API, but the editor must remain functional without plugins.
+The Plugin API must expose document operations, plugin-scoped storage, plugin settings, commands, events, editor access, UI panel registration, plugin-specific settings UI registration, and a typed service registry. Plugins can register services, retrieve an available service, and subscribe to service availability changes. Service registrations must be removed when the owning plugin is disabled. Each enabled plugin may register one settings view. The Plugin Manager opens that view and provides its plugin context. Settings UI registrations must be removed when the plugin is disabled. The editor API must support persistent internal document links and link navigation by stable document ID. The Plugin Host owns panel lifecycle and cleanup. The runtime must activate and deactivate trusted internal plugins and isolate plugin activation failures from the application shell. Plugins may use the active Editor API, but the editor must remain functional without plugins.
 
 ### Plugin Structure
 
@@ -289,4 +291,4 @@ A relationship record contains:
 
 Relationships are directed. A reverse relationship is a separate record. The model must reject self-links, missing character endpoints, empty types, and duplicate records with the same source, target, and normalized type. Different relationship types between the same two characters are valid.
 
-Store relationships in a separate plugin-scoped storage key. On load, ignore records with invalid endpoints or invalid structure. When a character is removed, remove relationships that refer to that character. The relationship graph and its visual layout remain a separate plugin; the character data model must not depend on that UI.
+Store relationships in a separate plugin-scoped storage key. On load, ignore records with invalid endpoints or invalid structure. When a character is removed through the Character Data API, remove relationships that refer to that character. Character Manager registers the `negareh.characters.data` service. The service exposes character listing, lookup, search, and removal, plus relationship listing, per-character lookup, creation, update, and deletion. It publishes the `characters:relationships-changed` event with the change action and affected relationship. The service exists only while Character Manager is enabled; consumer plugins must handle provider availability changes. The relationship graph and its visual layout remain a separate plugin; the character data model must not depend on that UI.
