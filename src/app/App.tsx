@@ -13,6 +13,7 @@ export default function App() {
   const [folders, setFolders] = useState<FolderRecord[]>([]);
   const [activeDocument, setActiveDocument] = useState<DocumentRecord | null>(null);
   const [documentContent, setDocumentContent] = useState("");
+  const [editorInitialContent, setEditorInitialContent] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
@@ -40,12 +41,14 @@ export default function App() {
     const request = ++openRequest.current;
     setActiveDocument(document);
     setDocumentContent("");
+    setEditorInitialContent("");
     savedContent.current = "";
     setSaveState("idle");
     try {
       const content = await storage.readDocument(document.id);
       if (request !== openRequest.current) return;
       savedContent.current = content;
+      setEditorInitialContent(content);
       setDocumentContent(content);
       setError(null);
     } catch (reason) {
@@ -138,7 +141,7 @@ export default function App() {
                 <h1>{activeDocument.title}</h1>
                 <span>Markdown · CodeMirror 6</span>
               </div>
-              <CodeMirrorEditor key={activeDocument.id} documentId={activeDocument.id} initialContent={documentContent} onChange={setDocumentContent} />
+              <CodeMirrorEditor key={activeDocument.id} documentId={activeDocument.id} initialContent={editorInitialContent} onChange={setDocumentContent} />
             </div>
           ) : (
             <div className="welcome"><BookOpen size={30} strokeWidth={1.4} /><h1>Negareh</h1><p>Select a document or create a new one.</p></div>
