@@ -1,19 +1,127 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { EditorApi } from "../../editor/features";
-import type { NegarehPlugin, PluginContext } from "../types";
+import type {
+  CharacterDataService,
+  CharacterRelationshipChange,
+  NegarehPlugin,
+  PluginContext,
+} from "../types";
 import {
   CharacterRepository,
+  CharacterRelationshipRepository,
   createCharacter,
+  createCharacterRelationship,
   findCharacterNameConflict,
+  findRelationshipConflict,
   normalizeCharacterName,
+  normalizeRelationshipType,
   removeCharacter,
+  removeCharacterRelationships,
   searchCharacters,
   updateCharacter,
   type Character,
+  type CharacterRelationship,
   type CharacterSettings,
 } from "./model";
 
 const SETTINGS_KEY = "preferences";
+const CHARACTER_DATA_SERVICE_ID = "negareh.characters.data";
+export const CHARACTER_RELATIONSHIPS_CHANGED_EVENT = "characters:relationships-changed";
+
+function createCharacterDataService(context: PluginContext): CharacterDataService {
+  const characters = new CharacterRepository(context.storage);
+  const relationships = new CharacterRelationshipRepository(context.storage);
+  let queue: Promise<void> = Promise.resolve();
+
+  const runExclusive = <T,>(operation: () => Promise<T>): Promise<T> => {
+    const result = queue.then(operation);
+    queue = result.then(() => undefined, () => undefined);
+    return result;
+  };
+
+  const load = async () => {
+    const records = await characters.load();
+    const links = await relationships.load(records);
+    return { characters: records, relationships: links };
+  };
+
+  const save = async (records: Character[], links: CharacterRelationship[]) => {
+    await characters.save(records);
+    await relationships.save(links, records);
+  };
+
+  const publish = (action: CharacterRelationshipChange["action"], relationship: CharacterRelationship) => {
+    context.events.emit<CharacterRelationshipChange>(CHARACTER_RELATIONSHIPS_CHANGED_EVENT, {
+      action,
+      relationship,
+    });
+  };
+
+  return {
+    listCharacters: () => characters.load(),
+    getCharacter: async id => (await characters.load()).find(character => character.id === id) ?? null,
+    searchCharacters: async query => searchCharacters(await characters.load(), query),
+    removeCharacter: id => runExclusive(async () => {
+      const state = await load();
+      if (!state.characters.some(character => character.id === id)) return false;
+      const nextCharacters = removeCharacter(state.characters, id);
+      const nextRelationships = removeCharacterRelationships(state.relationships, id);
+      await save(nextCharacters, nextRelationships);
+      return true;
+    }),
+    listRelationships: async () => (await load()).relationships,
+    getRelationshipsForCharacter: async characterId =>
+      (await load()).relationships.filter(item =>
+        item.sourceCharacterId === characterId || item.targetCharacterId === characterId,
+      ),
+    createRelationship: input => runExclusive(async () => {
+      const state = await load();
+      const relationship = createCharacterRelationship(
+        state.characters,
+        input.sourceCharacterId,
+        input.targetCharacterId,
+        input.type,
+        input.description,
+      );
+      if (findRelationshipConflict(state.relationships, relationship)) {
+        throw new Error("This relationship already exists.");
+      }
+      const next = [...state.relationships, relationship];
+      await relationships.save(next, state.characters);
+      publish("created", relationship);
+      return relationship;
+    }),
+    updateRelationship: (id, changes) => runExclusive(async () => {
+      const state = await load();
+      const current = state.relationships.find(item => item.id === id);
+      if (!current) throw new Error("Character relationship was not found.");
+      const candidate = createCharacterRelationship(
+        state.characters,
+        changes.sourceCharacterId ?? current.sourceCharacterId,
+        changes.targetCharacterId ?? current.targetCharacterId,
+        changes.type ?? current.type,
+        changes.description ?? current.description,
+      );
+      if (findRelationshipConflict(state.relationships, candidate, id)) {
+        throw new Error("This relationship already exists.");
+      }
+      const updated = { ...candidate, id };
+      const next = state.relationships.map(item => item.id === id ? updated : item);
+      await relationships.save(next, state.characters);
+      publish("updated", updated);
+      return updated;
+    }),
+    deleteRelationship: id => runExclusive(async () => {
+      const state = await load();
+      const relationship = state.relationships.find(item => item.id === id);
+      if (!relationship) return false;
+      await relationships.save(state.relationships.filter(item => item.id !== id), state.characters);
+      publish("deleted", relationship);
+      return true;
+    }),
+  };
+}
+
 
 function CharacterItem({
   character, showDescriptions, onCommit, onDelete,
@@ -203,7 +311,18 @@ function CharacterPanel({ context }: { context: PluginContext }) {
               character={character}
               showDescriptions={showDescriptions}
               onCommit={editCharacter}
-              onDelete={id => void persist(removeCharacter(charactersRef.current, id))}
+              onDelete={id => {
+              const service = context.services.get<CharacterDataService>(CHARACTER_DATA_SERVICE_ID);
+              if (!service) {
+                void persist(removeCharacter(charactersRef.current, id));
+                return;
+              }
+              void service.removeCharacter(id).then(async () => {
+                const next = await repository.load();
+                charactersRef.current = next;
+                setCharacters(next);
+              }).catch(reason => setError(reason instanceof Error ? reason.message : String(reason)));
+            }}
             />
           ))}
         </div>
@@ -249,6 +368,10 @@ export const characterPlugin: NegarehPlugin = {
     description: "Create and manage character profiles for your writing projects.",
   },
   activate(context) {
+    context.services.register<CharacterDataService>(
+      CHARACTER_DATA_SERVICE_ID,
+      createCharacterDataService(context),
+    );
     context.ui.registerPanel({
       id: "characters",
       title: "Characters",
