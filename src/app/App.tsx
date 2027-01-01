@@ -156,8 +156,9 @@ export default function App() {
         <section className="editor-workspace" aria-label="Editor workspace">
           {activeDocument ? (
             <div className="document-editor">
-              <div className="editor-toolbar" role="toolbar" aria-label="Editor modes">
-                <div className="editor-mode-switch">
+              <div className="editor-toolbar" role="toolbar" aria-label="Editor toolbar">
+                <div className="toolbar-main">
+                  <div className="editor-mode-switch">
                   {(["live", "write", "reading"] as const).map(mode => (
                     <button
                       key={mode}
@@ -200,6 +201,7 @@ export default function App() {
                 initialContent={editorInitialContent}
                 mode={editorMode}
                 onChange={setDocumentContent}
+                onEditorReady={api => { editorApi.current = api; }}
               />
             </div>
           ) : (
