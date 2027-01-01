@@ -59,3 +59,14 @@ The implementation scope and architectural boundaries are defined in [RUST-CORE-
 ### Editor modes
 
 The editor provides three core modes. Live is the default mode and shows the document title with the editable Markdown surface. Write removes the document heading and gives the writing area more space. Reading switches the editor to a read-only state and uses a wider reading layout with larger text. Focus Mode hides the application top bar and both sidebars while keeping the editor controls and status bar available. The status bar displays a live word count for the active document. These controls are part of the editor/application core and do not require plugins.
+
+
+### Reference resolution
+
+The Rust storage layer exposes a batch `resolve_references(names)` command through the frontend storage service. It matches reference names to document titles by exact normalized title: matching ignores letter case and repeated whitespace, but does not use fuzzy or partial matching. Each unique query returns one of three states:
+
+- `resolved`: exactly one document matches.
+- `ambiguous`: more than one document has the same normalized title. All matching document records are returned so the caller can let the user choose.
+- `unresolved`: no document matches.
+
+Results include stable document IDs. The resolver does not modify Markdown text or create links. Popup presentation and user-driven link insertion are separate future work.
