@@ -5,7 +5,7 @@ export interface InlineToken {
 }
 
 const referencePattern = /(^|[^\p{L}\p{N}_])@([^\s.,!?;:()[\]{}<>](?:[^.,!?;:()[\]{}<>]*[^\s.,!?;:()[\]{}<>])?)/gu;
-const hashtagPattern = /(^|[^\p{L}\p{N}_])#[\p{L}\p{N}_-]+/gu;
+const hashtagPattern = /(^|[^\p{L}\p{N}_])(#[\p{L}\p{N}_-]+)/gu;
 
 function scanLine(
   text: string,
@@ -17,7 +17,8 @@ function scanLine(
   pattern.lastIndex = 0;
 
   for (const match of text.matchAll(pattern)) {
-    const value = match[captureGroup] ?? match[0].slice(match[1]?.length ?? 0);
+    const value = match[captureGroup];
+    if (!value) continue;
     const prefixLength = match[0].length - value.length;
     const from = lineFrom + (match.index ?? 0) + prefixLength;
     tokens.push({ value, from, to: from + value.length });
@@ -31,5 +32,5 @@ export function scanReferences(text: string, lineFrom: number): InlineToken[] {
 }
 
 export function scanHashtags(text: string, lineFrom: number): InlineToken[] {
-  return scanLine(text, lineFrom, hashtagPattern, 0);
+  return scanLine(text, lineFrom, hashtagPattern, 2);
 }
