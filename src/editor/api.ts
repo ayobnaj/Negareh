@@ -1,3 +1,4 @@
+import { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { toggleLinePrefix, wrapSelection } from "./commands";
 import type { EditorApi, EditorDialogue, EditorHashtag, EditorReference } from "./features";
@@ -48,10 +49,13 @@ export function createEditorApi(view: EditorView): EditorApi {
       return results;
     },
     focus: () => view.focus(),
-    insertText: text => view.dispatch(view.state.replaceSelection(text)),
+    insertText: text => {
+      if (!view.state.facet(EditorState.readOnly)) view.dispatch(view.state.replaceSelection(text));
+    },
     formatSelection: (before, after = before) => wrapSelection(view, before, after),
     toggleLinePrefix: prefix => toggleLinePrefix(view, prefix),
     replaceSelectionWithDialogue(speaker) {
+      if (view.state.facet(EditorState.readOnly)) return;
       const selectedText = view.state.sliceDoc(
         view.state.selection.main.from,
         view.state.selection.main.to,
