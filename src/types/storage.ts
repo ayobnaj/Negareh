@@ -12,3 +12,11 @@ export interface FolderRecord {
   parentId: string | null;
   createdAt: number;
 }
+
+export type ReferenceStatus = "unresolved" | "resolved" | "ambiguous";
+
+export interface ReferenceResolution {
+  query: string;
+  status: ReferenceStatus;
+  matches: DocumentRecord[];
+}
