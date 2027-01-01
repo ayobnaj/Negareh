@@ -72,6 +72,34 @@ pub fn move_document(
 }
 
 #[tauri::command]
+pub fn get_plugin_data(
+    storage: State<'_, Storage>,
+    plugin_id: String,
+    data_key: String,
+) -> Result<Option<String>, String> {
+    storage.get_plugin_data(plugin_id, data_key)
+}
+
+#[tauri::command]
+pub fn set_plugin_data(
+    storage: State<'_, Storage>,
+    plugin_id: String,
+    data_key: String,
+    data_value: String,
+) -> Result<(), String> {
+    storage.set_plugin_data(plugin_id, data_key, data_value)
+}
+
+#[tauri::command]
+pub fn delete_plugin_data(
+    storage: State<'_, Storage>,
+    plugin_id: String,
+    data_key: String,
+) -> Result<(), String> {
+    storage.delete_plugin_data(plugin_id, data_key)
+}
+
+#[tauri::command]
 pub fn create_folder(
     storage: State<'_, Storage>,
     name: String,
