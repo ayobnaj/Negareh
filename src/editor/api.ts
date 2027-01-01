@@ -2,7 +2,7 @@ import { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { toggleLinePrefix, toggleWrappedSelection } from "./commands";
 import { scanHashtags, scanReferences } from "./syntax";
-import type { EditorApi, EditorDialogue, EditorHashtag, EditorReference } from "./features";
+import type { EditorApi, EditorDialogue, EditorHashtag, EditorReference, EditorReferenceEvent } from "./features";
 
 const dialoguePattern = /^<([^:\n>]+):([^\n>]*)>$/u;
 
@@ -29,10 +29,48 @@ export function createEditorApi(view: EditorView): EditorApi {
     return results;
   };
 
+  const referenceAtCoordinates = (event: MouseEvent): EditorReferenceEvent | null => {
+    const coordinates = view.posAtCoords({ x: event.clientX, y: event.clientY });
+    if (coordinates === null) return null;
+    const reference = getReferences().find(item =>
+      coordinates >= item.from && coordinates < item.to,
+    );
+    return reference ? { reference, position: coordinates } : null;
+  };
+
   return {
     getReferences,
     getReferenceAt(position) {
-      return getReferences().find(item => position >= item.from && position <= item.to) ?? null;
+      return getReferences().find(item => position >= item.from && position < item.to) ?? null;
+    },
+    onReferenceHover(listener) {
+      let activeRange = "";
+      const handleMove = (event: MouseEvent) => {
+        const result = referenceAtCoordinates(event);
+        const nextRange = result ? `${result.reference.from}:${result.reference.to}` : "";
+        if (nextRange === activeRange) return;
+        activeRange = nextRange;
+        listener(result);
+      };
+      const handleLeave = () => {
+        if (!activeRange) return;
+        activeRange = "";
+        listener(null);
+      };
+      view.dom.addEventListener("mousemove", handleMove);
+      view.dom.addEventListener("mouseleave", handleLeave);
+      return () => {
+        view.dom.removeEventListener("mousemove", handleMove);
+        view.dom.removeEventListener("mouseleave", handleLeave);
+      };
+    },
+    onReferenceClick(listener) {
+      const handleClick = (event: MouseEvent) => {
+        const result = referenceAtCoordinates(event);
+        if (result) listener(result);
+      };
+      view.dom.addEventListener("click", handleClick);
+      return () => view.dom.removeEventListener("click", handleClick);
     },
     getHashtags,
     getHashtagAt(position) {
