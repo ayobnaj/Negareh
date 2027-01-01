@@ -54,3 +54,8 @@ The Rust storage layer exposes Tauri commands for document and folder creation, 
 The editor owns inline references (`@name`, including multi-word names), hashtags, and dialogue syntax (`<speaker:text>`). References continue to the next punctuation mark or the end of the line. Pressing Enter on a dialogue line starts a normal line after that dialogue. The editor exposes a typed `EditorApi` for reading references, hashtags, and dialogue blocks, focusing the editor, inserting text, and converting the current selection to a dialogue. Plugins can consume this API; they do not own or implement these text features.
 
 The implementation scope and architectural boundaries are defined in [RUST-CORE-SPEC.md](./RUST-CORE-SPEC.md).
+
+
+### Editor modes
+
+The editor provides three core modes. Live is the default mode and shows the document title with the editable Markdown surface. Write removes the document heading and gives the writing area more space. Reading switches the editor to a read-only state and uses a wider reading layout with larger text. Focus Mode hides the application top bar and both sidebars while keeping the editor controls and status bar available. The status bar displays a live word count for the active document. These controls are part of the editor/application core and do not require plugins.
