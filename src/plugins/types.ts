@@ -15,6 +15,11 @@ export interface PluginPanelDefinition {
   component: ComponentType;
 }
 
+export interface PluginSettingsDefinition {
+  title: string;
+  component: ComponentType<{ context: PluginContext }>;
+}
+
 export interface PluginContext {
   readonly pluginId: string;
   editor: EditorApi | null;
@@ -44,6 +49,7 @@ export interface PluginContext {
   };
   ui: {
     registerPanel(panel: PluginPanelDefinition): () => void;
+    registerSettings(settings: PluginSettingsDefinition): () => void;
   };
 }
 
