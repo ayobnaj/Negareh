@@ -118,6 +118,8 @@ export default function App() {
   const format = (before: string, after = before) => editorApi.current?.formatSelection(before, after);
   const togglePrefix = (prefix: string) => editorApi.current?.toggleLinePrefix(prefix);
   const convertSelectionToDialogue = () => {
+    const selectedText = editorApi.current?.getSelectedText();
+    if (!selectedText?.trim()) return;
     const speaker = window.prompt("Speaker name");
     if (speaker?.trim()) editorApi.current?.replaceSelectionWithDialogue(speaker);
   };
