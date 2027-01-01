@@ -14,7 +14,6 @@ import {
   findCharacterNameConflict,
   findRelationshipConflict,
   normalizeCharacterName,
-  normalizeRelationshipType,
   removeCharacter,
   removeCharacterRelationships,
   searchCharacters,
