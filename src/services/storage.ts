@@ -9,6 +9,12 @@ export const storage = {
     invoke<ReferenceResolution[]>("resolve_references", { names }),
   createDocument: (title: string, folderId: string | null = null) =>
     invoke<DocumentRecord>("create_document", { title, folderId }),
+  getPluginData: (pluginId: string, dataKey: string) =>
+    invoke<string | null>("get_plugin_data", { pluginId, dataKey }),
+  setPluginData: (pluginId: string, dataKey: string, dataValue: string) =>
+    invoke<void>("set_plugin_data", { pluginId, dataKey, dataValue }),
+  deletePluginData: (pluginId: string, dataKey: string) =>
+    invoke<void>("delete_plugin_data", { pluginId, dataKey }),
   createFolder: (name: string, parentId: string | null = null) =>
     invoke<FolderRecord>("create_folder", { name, parentId }),
   renameFolder: (id: string, name: string) =>
