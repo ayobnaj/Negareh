@@ -20,6 +20,38 @@ export interface PluginSettingsDefinition {
   component: ComponentType<{ context: PluginContext }>;
 }
 
+export interface PluginCharacterRecord {
+  id: string;
+  name: string;
+  role: string;
+  description: string;
+}
+
+export interface PluginCharacterRelationship {
+  id: string;
+  sourceCharacterId: string;
+  targetCharacterId: string;
+  type: string;
+  description: string;
+}
+
+export interface CharacterRelationshipChange {
+  action: "created" | "updated" | "deleted";
+  relationship: PluginCharacterRelationship;
+}
+
+export interface CharacterDataService {
+  listCharacters(): Promise<PluginCharacterRecord[]>;
+  getCharacter(id: string): Promise<PluginCharacterRecord | null>;
+  searchCharacters(query: string): Promise<PluginCharacterRecord[]>;
+  removeCharacter(id: string): Promise<boolean>;
+  listRelationships(): Promise<PluginCharacterRelationship[]>;
+  getRelationshipsForCharacter(characterId: string): Promise<PluginCharacterRelationship[]>;
+  createRelationship(input: Omit<PluginCharacterRelationship, "id">): Promise<PluginCharacterRelationship>;
+  updateRelationship(id: string, changes: Partial<Pick<PluginCharacterRelationship, "sourceCharacterId" | "targetCharacterId" | "type" | "description">>): Promise<PluginCharacterRelationship>;
+  deleteRelationship(id: string): Promise<boolean>;
+}
+
 export interface PluginContext {
   readonly pluginId: string;
   editor: EditorApi | null;
@@ -46,6 +78,11 @@ export interface PluginContext {
   events: {
     on<T>(name: string, listener: (payload: T) => void): () => void;
     emit<T>(name: string, payload: T): void;
+  };
+  services: {
+    register<T>(id: string, service: T): () => void;
+    get<T>(id: string): T | null;
+    onChange<T>(id: string, listener: (service: T | null) => void): () => void;
   };
   ui: {
     registerPanel(panel: PluginPanelDefinition): () => void;
