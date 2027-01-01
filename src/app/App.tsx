@@ -116,6 +116,7 @@ export default function App() {
   };
 
   const format = (before: string, after = before) => editorApi.current?.formatSelection(before, after);
+  const togglePrefix = (prefix: string) => editorApi.current?.toggleLinePrefix(prefix);
   const convertSelectionToDialogue = () => {
     const speaker = window.prompt("Speaker name");
     if (speaker?.trim()) editorApi.current?.replaceSelectionWithDialogue(speaker);
@@ -175,9 +176,9 @@ export default function App() {
                   <div className="format-tools" aria-label="Markdown formatting">
                     <button className="tool-button" type="button" title="Bold" aria-label="Bold" onClick={() => format("**")}><Bold size={15} /></button>
                     <button className="tool-button" type="button" title="Italic" aria-label="Italic" onClick={() => format("*")}><Italic size={15} /></button>
-                    <button className="tool-button" type="button" title="Heading" aria-label="Heading" onClick={() => format("# ", "")}><Heading1 size={16} /></button>
-                    <button className="tool-button" type="button" title="Bullet list" aria-label="Bullet list" onClick={() => format("- ", "")}><List size={15} /></button>
-                    <button className="tool-button" type="button" title="Quote" aria-label="Quote" onClick={() => format("> ", "")}><Quote size={15} /></button>
+                    <button className="tool-button" type="button" title="Heading" aria-label="Heading" onClick={() => togglePrefix("# ")}><Heading1 size={16} /></button>
+                    <button className="tool-button" type="button" title="Bullet list" aria-label="Bullet list" onClick={() => togglePrefix("- ")}><List size={15} /></button>
+                    <button className="tool-button" type="button" title="Quote" aria-label="Quote" onClick={() => togglePrefix("> ")}><Quote size={15} /></button>
                     <button className="tool-button" type="button" title="Inline code" aria-label="Inline code" onClick={() => format("`")}><Code size={15} /></button>
                     <button className="tool-button" type="button" title="Convert selection to dialogue" aria-label="Convert selection to dialogue" onClick={convertSelectionToDialogue}><MessageSquareText size={15} /></button>
                   </div>
