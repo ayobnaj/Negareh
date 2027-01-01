@@ -68,6 +68,7 @@ export class PluginRuntime {
     for (const plugin of this.plugins.values()) {
       if (plugin.context) plugin.context.editor = editor;
     }
+    this.events.get("editor-api-changed")?.forEach(listener => listener(editor));
   }
 
   async enable(id: string): Promise<void> {
