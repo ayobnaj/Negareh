@@ -23,7 +23,7 @@ export function normalizeCharacterName(value: string): string {
     .replace(/ك/gu, "ک")
     .trim()
     .replace(/\s+/gu, " ")
-    .toLocaleLowerCase();
+    .toLowerCase();
 }
 
 export function findCharacterNameConflict(
