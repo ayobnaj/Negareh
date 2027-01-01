@@ -1,38 +1,42 @@
 import { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { toggleLinePrefix, toggleWrappedSelection } from "./commands";
+import { scanHashtags, scanReferences } from "./syntax";
 import type { EditorApi, EditorDialogue, EditorHashtag, EditorReference } from "./features";
 
-const referencePattern = /@([^\s.,!?;:()[\]{}<>](?:[^.,!?;:()[\]{}<>]*[^\s.,!?;:()[\]{}<>])?)/gu;
-const hashtagPattern = /(^|\s)(#[\p{L}\p{N}_-]+)/gu;
 const dialoguePattern = /^<([^:\n>]+):([^\n>]*)>$/u;
 
 export function createEditorApi(view: EditorView): EditorApi {
+  const getReferences = (): EditorReference[] => {
+    const results: EditorReference[] = [];
+    for (let lineNo = 1; lineNo <= view.state.doc.lines; lineNo += 1) {
+      const line = view.state.doc.line(lineNo);
+      for (const token of scanReferences(line.text, line.from)) {
+        results.push({ name: token.value.slice(1), from: token.from, to: token.to });
+      }
+    }
+    return results;
+  };
+
+  const getHashtags = (): EditorHashtag[] => {
+    const results: EditorHashtag[] = [];
+    for (let lineNo = 1; lineNo <= view.state.doc.lines; lineNo += 1) {
+      const line = view.state.doc.line(lineNo);
+      for (const token of scanHashtags(line.text, line.from)) {
+        results.push({ tag: token.value.slice(1), from: token.from, to: token.to });
+      }
+    }
+    return results;
+  };
+
   return {
-    getReferences(): EditorReference[] {
-      const results: EditorReference[] = [];
-      for (let lineNo = 1; lineNo <= view.state.doc.lines; lineNo += 1) {
-        const line = view.state.doc.line(lineNo);
-        referencePattern.lastIndex = 0;
-        for (const match of line.text.matchAll(referencePattern)) {
-          const from = line.from + (match.index ?? 0);
-          results.push({ name: match[1].trim(), from, to: from + match[0].length });
-        }
-      }
-      return results;
+    getReferences,
+    getReferenceAt(position) {
+      return getReferences().find(item => position >= item.from && position <= item.to) ?? null;
     },
-    getHashtags(): EditorHashtag[] {
-      const results: EditorHashtag[] = [];
-      for (let lineNo = 1; lineNo <= view.state.doc.lines; lineNo += 1) {
-        const line = view.state.doc.line(lineNo);
-        hashtagPattern.lastIndex = 0;
-        for (const match of line.text.matchAll(hashtagPattern)) {
-          const tag = match[2];
-          const from = line.from + (match.index ?? 0) + match[1].length;
-          results.push({ tag: tag.slice(1), from, to: from + tag.length });
-        }
-      }
-      return results;
+    getHashtags,
+    getHashtagAt(position) {
+      return getHashtags().find(item => position >= item.from && position <= item.to) ?? null;
     },
     getDialogues(): EditorDialogue[] {
       const results: EditorDialogue[] = [];
