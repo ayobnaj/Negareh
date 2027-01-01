@@ -69,12 +69,12 @@ The Rust storage layer exposes a batch `resolve_references(names)` command throu
 - `ambiguous`: more than one document has the same normalized title. All matching document records are returned so the caller can let the user choose.
 - `unresolved`: no document matches.
 
-Results include stable document IDs. The resolver does not modify Markdown text or create links. Popup presentation and user-driven link insertion are separate future work.
+Results include stable document IDs. The reference popup supports opening a resolved document or converting the reference into a persistent Markdown link. Ambiguous matches require the user to select the intended document before creating the link.
 
 
 ### Stable document links
 
-A resolved `@reference` can be converted from the reference popup into a standard Markdown link with an internal stable target: `[Visible title](negareh://document/{document-id})`. The target uses the document UUID, not its title, so renaming the document does not change the stored target. The editor API can enumerate these links, find a link at a document position, convert a reference into a stable link, and insert a stable link. The Rust storage service can retrieve a document by ID. Existing plain-text references remain title-resolved until the user creates a stable link.
+A resolved `@reference` can be converted from the reference popup into a standard Markdown link with an internal stable target: `[Visible title](negareh://document/{document-id})`. The target uses the document UUID, not its title, so renaming the document does not change the stored target. Clicking an internal link retrieves the document by ID and opens it. The editor API can enumerate these links, find a link at a document position, handle link clicks, convert a reference into a stable link, and insert a stable link. The Rust storage service can retrieve a document by ID. Existing plain-text references remain title-resolved until the user creates a stable link.
 
 ### Plugin API and runtime
 
