@@ -2,7 +2,7 @@ import { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { toggleLinePrefix, toggleWrappedSelection } from "./commands";
 import { scanDocumentLinks, scanHashtags, scanReferences } from "./syntax";
-import type { EditorApi, EditorDialogue, EditorDocumentLink, EditorHashtag, EditorReference, EditorReferenceEvent } from "./features";
+import type { EditorApi, EditorDialogue, EditorDocumentLink, EditorDocumentLinkEvent, EditorHashtag, EditorReference, EditorReferenceEvent } from "./features";
 
 const dialoguePattern = /^<([^:\n>]+):([^\n>]*)>$/u;
 
@@ -66,10 +66,19 @@ export function createEditorApi(view: EditorView): EditorApi {
 
   const insertDocumentLink = (documentId: string, label: string): void => {
     if (view.state.facet(EditorState.readOnly)) return;
-    const safeLabel = label.replace(/[\\]\\]/gu, "").trim();
+    const safeLabel = label.replace(/[\\\\\\]]/gu, "").trim();
     if (!safeLabel || !/^[a-zA-Z0-9-]+$/u.test(documentId)) return;
     view.dispatch(view.state.replaceSelection(`[${safeLabel}](negareh://document/${documentId})`));
     view.focus();
+  };
+
+  const documentLinkAtCoordinates = (event: MouseEvent): EditorDocumentLinkEvent | null => {
+    const coordinates = view.posAtCoords({ x: event.clientX, y: event.clientY });
+    if (coordinates === null) return null;
+    const link = getDocumentLinkAt(coordinates);
+    return link
+      ? { link, position: coordinates, clientX: event.clientX, clientY: event.clientY }
+      : null;
   };
 
   const referenceAtCoordinates = (event: MouseEvent): EditorReferenceEvent | null => {
@@ -117,6 +126,16 @@ export function createEditorApi(view: EditorView): EditorApi {
       const handleClick = (event: MouseEvent) => {
         const result = referenceAtCoordinates(event);
         if (result) listener(result);
+      };
+      view.dom.addEventListener("click", handleClick);
+      return () => view.dom.removeEventListener("click", handleClick);
+    },
+    onDocumentLinkClick(listener) {
+      const handleClick = (event: MouseEvent) => {
+        const result = documentLinkAtCoordinates(event);
+        if (!result) return;
+        event.preventDefault();
+        listener(result);
       };
       view.dom.addEventListener("click", handleClick);
       return () => view.dom.removeEventListener("click", handleClick);
