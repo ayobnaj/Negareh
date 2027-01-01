@@ -693,7 +693,7 @@ button { color: inherit; font: inherit; }
 .relationship-graph-toolbar button { padding: 2px 5px; color: var(--muted); background: transparent; border: 1px solid var(--border); border-radius: 3px; font-size: 10px; cursor: pointer; }
 .relationship-graph-canvas { width: 100%; min-height: 210px; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 5px; }
 .relationship-graph-canvas svg { display: block; width: 100%; min-width: 300px; height: auto; }
-.relationship-edge { stroke: var(--muted); stroke-width: 1.5; opacity: .75; }
+.relationship-edge { fill: none; stroke: var(--muted); stroke-width: 1.5; opacity: .75; }
 .relationship-edge-label { fill: var(--muted); font-size: 10px; text-anchor: middle; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
 .relationship-node { cursor: pointer; }
 .relationship-node circle { fill: var(--surface-raised); stroke: var(--border); stroke-width: 1.5; }
@@ -729,7 +729,7 @@ button { color: inherit; font: inherit; }
 .relationship-node { cursor: grab; touch-action: none; }
 .relationship-node:active { cursor: grabbing; }
 .relationship-edge-group { cursor: pointer; }
-.relationship-edge-hit { stroke: transparent; stroke-width: 14px; pointer-events: stroke; }
+.relationship-edge-hit { fill: none; stroke: transparent; stroke-width: 14px; pointer-events: stroke; }
 .relationship-edge-group.is-selected .relationship-edge { stroke: var(--text); stroke-width: 2.5; opacity: 1; }
 .relationship-edge-group:focus-visible { outline: none; }
 .relationship-edge-group:focus-visible .relationship-edge { stroke: var(--text); stroke-width: 2.5; }
