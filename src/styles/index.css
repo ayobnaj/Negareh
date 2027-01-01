@@ -1,5 +1,5 @@
 :root {
-  font-family: Inter, "Segoe UI", sans-serif;
+  font-family: Inter, Vazirmatn, "Segoe UI", sans-serif;
   color: #e7e7e7;
   background: #171717;
   font-synthesis: none;
@@ -155,11 +155,6 @@ button { color: inherit; font: inherit; }
 
 .welcome p { margin: 0; font-size: 12px; }
 
-.document-preview {
-  width: min(100%, 820px);
-  padding: 54px 56px;
-}
-
 .document-heading {
   padding-bottom: 16px;
   border-bottom: 1px solid var(--border);
@@ -175,14 +170,6 @@ button { color: inherit; font: inherit; }
 .document-heading span, .empty-document {
   color: var(--muted);
   font-size: 11px;
-}
-
-.markdown-preview {
-  margin: 24px 0 0;
-  color: #d0d0d0;
-  font: 14px/1.8 "Segoe UI", sans-serif;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 .status-bar {
