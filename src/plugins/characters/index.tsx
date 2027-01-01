@@ -77,6 +77,26 @@ function CharacterPanel({ context }: { context: PluginContext }) {
         <button type="submit" disabled={!name.trim()}>Add character</button>
       </form>
       {error && <p className="character-error" role="alert">{error}</p>}
+      <section className="character-reference-tools" aria-label="Insert character reference">
+        <div className="character-reference-heading">Insert reference</div>
+        {characters.length === 0 ? (
+          <p className="character-message">Add a character to insert a reference.</p>
+        ) : (
+          <div className="character-reference-list">
+            {characters.map(character => (
+              <button
+                type="button"
+                key={character.id}
+                disabled={!context.editor}
+                title={context.editor ? `Insert @${character.name} into the editor` : "Open a document to use references"}
+                onClick={() => context.editor?.insertText(`@${character.name} `)}
+              >
+                @{character.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
       {characters.length === 0 ? (
         <p className="character-message">No characters yet.</p>
       ) : (
