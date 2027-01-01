@@ -1,6 +1,6 @@
 import { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
-import { toggleLinePrefix, wrapSelection } from "./commands";
+import { toggleLinePrefix, toggleWrappedSelection } from "./commands";
 import type { EditorApi, EditorDialogue, EditorHashtag, EditorReference } from "./features";
 
 const referencePattern = /@([^\s.,!?;:()[\]{}<>](?:[^.,!?;:()[\]{}<>]*[^\s.,!?;:()[\]{}<>])?)/gu;
@@ -52,17 +52,22 @@ export function createEditorApi(view: EditorView): EditorApi {
     insertText: text => {
       if (!view.state.facet(EditorState.readOnly)) view.dispatch(view.state.replaceSelection(text));
     },
-    formatSelection: (before, after = before) => wrapSelection(view, before, after),
+    getSelectedText: () => view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to),
+    formatSelection: (before, after = before) => toggleWrappedSelection(view, before, after),
     toggleLinePrefix: prefix => toggleLinePrefix(view, prefix),
     replaceSelectionWithDialogue(speaker) {
-      if (view.state.facet(EditorState.readOnly)) return;
-      const selectedText = view.state.sliceDoc(
-        view.state.selection.main.from,
-        view.state.selection.main.to,
-      );
-      const dialogue = `<${speaker.trim() || "Speaker"}:${selectedText}>`;
+      if (view.state.facet(EditorState.readOnly)) return false;
+      const selection = view.state.selection.main;
+      if (selection.empty) return false;
+
+      const safeSpeaker = speaker.trim().replace(/[:<>\\r\\n]/gu, " ");
+      if (!safeSpeaker) return false;
+
+      const selectedText = view.state.sliceDoc(selection.from, selection.to);
+      const dialogue = `<${safeSpeaker}:${selectedText}>`;
       view.dispatch(view.state.replaceSelection(dialogue));
       view.focus();
+      return true;
     },
   };
 }
