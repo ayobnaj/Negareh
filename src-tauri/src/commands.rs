@@ -19,6 +19,14 @@ pub fn list_documents(storage: State<'_, Storage>) -> Result<Vec<DocumentRecord>
 }
 
 #[tauri::command]
+pub fn get_document(
+    storage: State<'_, Storage>,
+    id: String,
+) -> Result<DocumentRecord, String> {
+    storage.get_document(id)
+}
+
+#[tauri::command]
 pub fn resolve_references(
     storage: State<'_, Storage>,
     names: Vec<String>,
