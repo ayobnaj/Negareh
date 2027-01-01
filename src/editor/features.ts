@@ -1,0 +1,27 @@
+export interface EditorReference {
+  name: string;
+  from: number;
+  to: number;
+}
+
+export interface EditorHashtag {
+  tag: string;
+  from: number;
+  to: number;
+}
+
+export interface EditorDialogue {
+  speaker: string;
+  text: string;
+  from: number;
+  to: number;
+}
+
+export interface EditorApi {
+  getReferences(): EditorReference[];
+  getHashtags(): EditorHashtag[];
+  getDialogues(): EditorDialogue[];
+  focus(): void;
+  insertText(text: string): void;
+  replaceSelectionWithDialogue(speaker: string): void;
+}
