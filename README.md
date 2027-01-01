@@ -88,3 +88,8 @@ The internal plugin API is defined under `src/plugins/`. It provides:
 - A live reference to the active CodeMirror `EditorApi`.
 
 The Plugin Host renders panels registered by enabled plugins in the right sidebar. Plugins are trusted internal code and are registered by the application; external plugin discovery or marketplace execution is not implemented.
+
+
+### Plugin Manager
+
+The right sidebar includes the internal Plugin Manager. It lists plugins registered by the application, shows their runtime state and activation errors, and allows each plugin to be enabled, disabled, or retried after an activation error. The manager does not load external plugins. No feature plugins are registered yet, so the manager can show an empty state until the application registers its first plugin. Plugin-specific settings screens are not implemented in this stage.
