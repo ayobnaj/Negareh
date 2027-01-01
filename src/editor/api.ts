@@ -29,19 +29,28 @@ export function createEditorApi(view: EditorView): EditorApi {
     return results;
   };
 
+  const referenceAtPosition = (position: number): EditorReference | null => {
+    if (position < 0 || position > view.state.doc.length) return null;
+    const line = view.state.doc.lineAt(position);
+    const reference = scanReferences(line.text, line.from).find(item =>
+      position >= item.from && position < item.to,
+    );
+    return reference
+      ? { name: reference.value.slice(1), from: reference.from, to: reference.to }
+      : null;
+  };
+
   const referenceAtCoordinates = (event: MouseEvent): EditorReferenceEvent | null => {
     const coordinates = view.posAtCoords({ x: event.clientX, y: event.clientY });
     if (coordinates === null) return null;
-    const reference = getReferences().find(item =>
-      coordinates >= item.from && coordinates < item.to,
-    );
+    const reference = referenceAtPosition(coordinates);
     return reference ? { reference, position: coordinates } : null;
   };
 
   return {
     getReferences,
     getReferenceAt(position) {
-      return getReferences().find(item => position >= item.from && position < item.to) ?? null;
+      return referenceAtPosition(position);
     },
     onReferenceHover(listener) {
       let activeRange = "";
