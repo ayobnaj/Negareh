@@ -98,7 +98,11 @@ function RelationshipGraphPanel({ context }: { context: PluginContext }) {
   const moveNode = (event: PointerEvent<SVGGElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    const dx = (event.clientX - drag.startX) / zoom, dy = (event.clientY - drag.startY) / zoom;
+    const svg = event.currentTarget.ownerSVGElement;
+    const bounds = svg?.getBoundingClientRect();
+    const renderScale = bounds && bounds.width > 0 ? (bounds.width / graphWidth) * zoom : zoom;
+    const dx = (event.clientX - drag.startX) / renderScale;
+    const dy = (event.clientY - drag.startY) / renderScale;
     setNodePoints(previous => ({ ...previous, [drag.characterId]: {
       x: Math.max(38, Math.min(graphWidth - 38, drag.origin.x + dx)),
       y: Math.max(38, Math.min(graphHeight - 38, drag.origin.y + dy)),
