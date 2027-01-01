@@ -1,8 +1,10 @@
 import { moveLineDown, moveLineUp, toggleComment } from "@codemirror/commands";
+import { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { keymap } from "@codemirror/view";
 
 export function wrapSelection(view: EditorView, before: string, after = before): boolean {
+  if (view.state.facet(EditorState.readOnly)) return false;
   const selection = view.state.selection.main;
   const selectedText = view.state.sliceDoc(selection.from, selection.to);
   const cursorStart = selection.from + before.length;
@@ -24,6 +26,7 @@ export function wrapSelection(view: EditorView, before: string, after = before):
 }
 
 export function toggleLinePrefix(view: EditorView, prefix: string): boolean {
+  if (view.state.facet(EditorState.readOnly)) return false;
   const selection = view.state.selection.main;
   const firstLine = view.state.doc.lineAt(selection.from);
   let lastLine = view.state.doc.lineAt(selection.to);
