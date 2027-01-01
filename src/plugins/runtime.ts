@@ -81,13 +81,15 @@ export class PluginRuntime {
     for (const plugin of this.plugins.values()) {
       if (plugin.context) plugin.context.editor = editor;
     }
-    this.events.get("editor-api-changed")?.forEach(listener => listener(editor));
+    this.events.get("editor-api-changed")?.forEach(listener => {
+      try { listener(editor); } catch (error) { console.error("Editor API listener failed:", error); }
+    });
   }
 
   async enable(id: string): Promise<void> {
     const plugin = this.plugins.get(id);
     if (!plugin) throw new Error(`Unknown plugin: ${id}`);
-    if (plugin.entry.status === "enabled" || plugin.entry.status === "activating") return;
+    if (plugin.entry.status === "enabled" || plugin.entry.status === "activating" || plugin.entry.status === "deactivating") return;
     plugin.entry = { manifest: plugin.definition.manifest, status: "activating" };
     this.notify();
 
@@ -111,7 +113,7 @@ export class PluginRuntime {
 
   async disable(id: string): Promise<void> {
     const plugin = this.plugins.get(id);
-    if (!plugin || plugin.entry.status === "disabled" || plugin.entry.status === "deactivating") return;
+    if (!plugin || plugin.entry.status === "disabled" || plugin.entry.status === "activating" || plugin.entry.status === "deactivating") return;
     plugin.entry = { manifest: plugin.definition.manifest, status: "deactivating" };
     this.notify();
 
@@ -221,7 +223,8 @@ export class PluginRuntime {
           const listeners = this.serviceListeners.get(serviceId) ?? new Set<(service: unknown | null) => void>();
           listeners.add(listener as (service: unknown | null) => void);
           this.serviceListeners.set(serviceId, listeners);
-          listener((this.services.get(serviceId)?.value as T | undefined) ?? null);
+          try { listener((this.services.get(serviceId)?.value as T | undefined) ?? null); }
+          catch (error) { console.error(`Service listener failed for ${serviceId}:`, error); }
           const cleanup = () => {
             listeners.delete(listener as (service: unknown | null) => void);
             if (listeners.size === 0) this.serviceListeners.delete(serviceId);
