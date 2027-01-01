@@ -6,6 +6,7 @@
 use std::{
     fs,
     path::PathBuf,
+    io::Write,
     sync::Mutex,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -160,26 +161,38 @@ impl Storage {
     }
 
     pub fn write_document(&self, id: String, content: String) -> Result<i64, String> {
-        let file_name = self.document_file_name(&id)?;
-        let destination = self.documents_dir.join(file_name);
-        let temporary = self
-            .documents_dir
-            .join(format!(".{}.tmp", Uuid::new_v4()));
+        // Keep the database lock while resolving and replacing the file. This
+        // prevents a concurrent delete from removing the document mid-write.
+        let connection = self.connection.lock().map_err(storage_error)?;
+        let file_name: String = connection
+            .query_row(
+                "SELECT file_name FROM documents WHERE id = ?1",
+                params![id],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(storage_error)?
+            .ok_or_else(|| "Document not found".to_string())?;
 
-        fs::write(&temporary, content).map_err(storage_error)?;
-        if let Err(error) = fs::rename(&temporary, &destination) {
-            let _ = fs::remove_file(&temporary);
-            return Err(storage_error(error));
-        }
+        let destination = self.documents_dir.join(file_name);
+        let mut temporary = tempfile::NamedTempFile::new_in(&self.documents_dir)
+            .map_err(storage_error)?;
+        temporary.write_all(content.as_bytes()).map_err(storage_error)?;
+
+        // NamedTempFile::persist replaces an existing destination on Windows
+        // and avoids relying on std::fs::rename replacement semantics.
+        temporary
+            .persist(&destination)
+            .map_err(|error| storage_error(error.error))?;
 
         let now = timestamp();
-        let connection = self.connection.lock().map_err(storage_error)?;
-        connection
+        let changed = connection
             .execute(
                 "UPDATE documents SET updated_at = ?1 WHERE id = ?2",
                 params![now, id],
             )
             .map_err(storage_error)?;
+        ensure_found(changed, "Document")?;
         Ok(now)
     }
 
