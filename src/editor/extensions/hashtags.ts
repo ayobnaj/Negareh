@@ -1,17 +1,14 @@
 import { RangeSetBuilder } from "@codemirror/state";
 import { Decoration, ViewPlugin, type DecorationSet, type EditorView } from "@codemirror/view";
-
-const hashtagPattern = /(^|\s)(#[\p{L}\p{N}_-]+)/gu;
+import { scanHashtags } from "../syntax";
 
 function buildDecorations(view: EditorView): DecorationSet {
   const builder = new RangeSetBuilder<Decoration>();
   for (let lineNo = 1; lineNo <= view.state.doc.lines; lineNo += 1) {
     const line = view.state.doc.line(lineNo);
-    hashtagPattern.lastIndex = 0;
-    for (const match of line.text.matchAll(hashtagPattern)) {
-      const tag = match[2];
-      const from = line.from + (match.index ?? 0) + match[1].length;
-      builder.add(from, from + tag.length, Decoration.mark({ class: "cm-negareh-hashtag" }));
+    for (const hashtag of scanHashtags(line.text, line.from)) {
+      builder.add(hashtag.from, hashtag.to,
+        Decoration.mark({ class: "cm-negareh-hashtag" }));
     }
   }
   return builder.finish();
