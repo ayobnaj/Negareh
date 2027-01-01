@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { EditorApi } from "../../editor/features";
 import type { NegarehPlugin, PluginContext } from "../types";
 import {
@@ -54,6 +54,7 @@ function CharacterItem({
 function CharacterPanel({ context }: { context: PluginContext }) {
   const repository = useMemo(() => new CharacterRepository(context.storage), [context]);
   const [characters, setCharacters] = useState<Character[]>([]);
+  const charactersRef = useRef<Character[]>([]);
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
   const [query, setQuery] = useState("");
@@ -75,6 +76,7 @@ function CharacterPanel({ context }: { context: PluginContext }) {
       context.settings.get<CharacterSettings>(SETTINGS_KEY),
     ]).then(([saved, preferences]) => {
       if (!active) return;
+      charactersRef.current = saved;
       setCharacters(saved);
       setShowDescriptions(preferences?.showDescriptions ?? true);
       setLoaded(true);
@@ -101,6 +103,7 @@ function CharacterPanel({ context }: { context: PluginContext }) {
   }, [editorApi, characters]);
 
   const persist = async (next: Character[]) => {
+    charactersRef.current = next;
     setCharacters(next);
     try {
       await repository.save(next);
@@ -114,7 +117,7 @@ function CharacterPanel({ context }: { context: PluginContext }) {
     event.preventDefault();
     try {
       const character = createCharacter(name, role);
-      if (findCharacterNameConflict(characters, character.name)) {
+      if (findCharacterNameConflict(charactersRef.current, character.name)) {
         setError("A character with this name already exists.");
         return;
       }
@@ -133,14 +136,14 @@ function CharacterPanel({ context }: { context: PluginContext }) {
         setError("Character name cannot be empty.");
         return false;
       }
-      if (findCharacterNameConflict(characters, cleanName, id)) {
+      if (findCharacterNameConflict(charactersRef.current, cleanName, id)) {
         setError("A character with this name already exists.");
         return false;
       }
       changes = { ...changes, name: cleanName };
     }
     setError(null);
-    void persist(updateCharacter(characters, id, changes));
+    void persist(updateCharacter(charactersRef.current, id, changes));
     return true;
   };
 
@@ -200,7 +203,7 @@ function CharacterPanel({ context }: { context: PluginContext }) {
               character={character}
               showDescriptions={showDescriptions}
               onCommit={editCharacter}
-              onDelete={id => void persist(removeCharacter(characters, id))}
+              onDelete={id => void persist(removeCharacter(charactersRef.current, id))}
             />
           ))}
         </div>
