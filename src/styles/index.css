@@ -334,3 +334,12 @@ button { color: inherit; font: inherit; }
   .format-tools { padding-left: 5px; }
   .tool-button { width: 25px; }
 }
+
+.tool-button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.tool-button:disabled:hover {
+  color: var(--muted);
+  background: transparent;
+}
