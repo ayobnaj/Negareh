@@ -161,10 +161,13 @@ export class PluginRuntime {
       },
       events: {
         on: <T,>(name: string, listener: (payload: T) => void) => {
-          const listeners = this.events.get(name) ?? new Set();
+          const listeners = this.events.get(name) ?? new Set<(payload: unknown) => void>();
           listeners.add(listener as (payload: unknown) => void);
           this.events.set(name, listeners);
-          const cleanup = () => listeners.delete(listener as (payload: unknown) => void);
+          const cleanup = () => {
+            listeners.delete(listener as (payload: unknown) => void);
+            if (listeners.size === 0) this.events.delete(name);
+          };
           this.plugins.get(pluginId)?.cleanups.push(cleanup);
           return cleanup;
         },
