@@ -192,6 +192,25 @@ impl Storage {
         Ok(resolutions)
     }
 
+    pub fn get_document(&self, id: String) -> Result<DocumentRecord, String> {
+        let connection = self.connection.lock().map_err(storage_error)?;
+        connection
+            .query_row(
+                "SELECT id, title, folder_id, created_at, updated_at FROM documents WHERE id = ?1",
+                params![id],
+                |row| Ok(DocumentRecord {
+                    id: row.get(0)?,
+                    title: row.get(1)?,
+                    folder_id: row.get(2)?,
+                    created_at: row.get(3)?,
+                    updated_at: row.get(4)?,
+                }),
+            )
+            .optional()
+            .map_err(storage_error)?
+            .ok_or_else(|| "Document not found".to_string())
+    }
+
     pub fn list_documents(&self) -> Result<Vec<DocumentRecord>, String> {
         let connection = self.connection.lock().map_err(storage_error)?;
         let mut statement = connection
