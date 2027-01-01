@@ -9,6 +9,8 @@ export function toggleWrappedSelection(view: EditorView, before: string, after =
   const selectedText = view.state.sliceDoc(selection.from, selection.to);
   const hasSelection = selection.from !== selection.to;
   const isWrapped = hasSelection
+    && selection.from >= before.length
+    && selection.to + after.length <= view.state.doc.length
     && view.state.sliceDoc(selection.from - before.length, selection.from) === before
     && view.state.sliceDoc(selection.to, selection.to + after.length) === after;
 
