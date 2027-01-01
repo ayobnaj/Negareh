@@ -6,6 +6,7 @@ import { CodeMirrorEditor } from "../editor/CodeMirrorEditor";
 import type { EditorApi, EditorMode, EditorReferenceEvent } from "../editor/features";
 import { storage } from "../services/storage";
 import type { DocumentRecord, FolderRecord, ReferenceResolution } from "../types/storage";
+import { PluginHost, pluginRuntime } from "../plugins";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -156,6 +157,7 @@ export default function App() {
     referenceSubscriptions.current.forEach(unsubscribe => unsubscribe());
     referenceSubscriptions.current = [];
     editorApi.current = api;
+    pluginRuntime.setEditorApi(api);
     if (!api) {
       setReferencePopup(null);
       return;
@@ -170,6 +172,7 @@ export default function App() {
     referenceSubscriptions.current.forEach(unsubscribe => unsubscribe());
     referenceSubscriptions.current = [];
     referenceRequest.current += 1;
+    pluginRuntime.setEditorApi(null);
   }, []);
 
   useEffect(() => {
@@ -392,7 +395,7 @@ export default function App() {
         </section>
         <aside className="sidebar sidebar-right" aria-label="Plugin panels">
           <div className="sidebar-heading"><span>Panels</span><PanelRight size={16} /></div>
-          <div className="empty-state">Plugin panels will appear here.</div>
+          <PluginHost />
         </aside>
       </div>
       {referencePopup && (
