@@ -22,6 +22,7 @@ pub fn run() {
             app_name,
             commands::create_document,
             commands::list_documents,
+            commands::get_document,
             commands::resolve_references,
             commands::read_document,
             commands::write_document,
