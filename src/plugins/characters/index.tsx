@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import type { EditorApi } from "../../editor/features";
 import type { NegarehPlugin, PluginContext } from "../types";
 
 interface Character {
@@ -20,12 +21,15 @@ function CharacterPanel({ context }: { context: PluginContext }) {
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
   const [showDescriptions, setShowDescriptions] = useState(true);
+  const [selectedCharacter, setSelectedCharacter] = useState<Character | null>(null);
+  const [editorApi, setEditorApi] = useState<EditorApi | null>(context.editor);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     const unsubscribe = context.events.on<boolean>("character-settings-changed", value => setShowDescriptions(value));
+    const unsubscribeEditor = context.events.on<EditorApi | null>("editor-api-changed", api => setEditorApi(api));
     void Promise.all([
       context.storage.get<Character[]>(DATA_KEY),
       context.settings.get<CharacterSettings>(SETTINGS_KEY),
@@ -40,8 +44,21 @@ function CharacterPanel({ context }: { context: PluginContext }) {
         setLoaded(true);
       }
     });
-    return () => { active = false; unsubscribe(); };
+    return () => { active = false; unsubscribe(); unsubscribeEditor(); };
   }, [context]);
+
+  useEffect(() => {
+    if (!editorApi) {
+      setSelectedCharacter(null);
+      return;
+    }
+    return editorApi.onReferenceClick(event => {
+      const match = characters.find(character =>
+        character.name.trim().toLocaleLowerCase() === event.reference.name.trim().toLocaleLowerCase(),
+      );
+      setSelectedCharacter(match ?? null);
+    });
+  }, [editorApi, characters]);
 
   const persist = async (next: Character[]) => {
     setCharacters(next);
@@ -77,6 +94,14 @@ function CharacterPanel({ context }: { context: PluginContext }) {
         <button type="submit" disabled={!name.trim()}>Add character</button>
       </form>
       {error && <p className="character-error" role="alert">{error}</p>}
+      {selectedCharacter && (
+        <section className="character-selected-reference">
+          <div className="character-reference-heading">Referenced character</div>
+          <strong>{selectedCharacter.name}</strong>
+          {selectedCharacter.role && <span>{selectedCharacter.role}</span>}
+          {selectedCharacter.description && <p>{selectedCharacter.description}</p>}
+        </section>
+      )}
       <section className="character-reference-tools" aria-label="Insert character reference">
         <div className="character-reference-heading">Insert reference</div>
         {characters.length === 0 ? (
