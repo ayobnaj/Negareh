@@ -76,7 +76,8 @@ export function removeCharacter(characters: Character[], id: string): Character[
 function isCharacter(value: unknown): value is Character {
   if (!value || typeof value !== "object") return false;
   const record = value as Record<string, unknown>;
-  return typeof record.name === "string" &&
+  return (record.id === undefined || typeof record.id === "string") &&
+    typeof record.name === "string" &&
     typeof record.role === "string" &&
     typeof record.description === "string";
 }
@@ -91,7 +92,7 @@ export class CharacterRepository {
     if (!Array.isArray(saved)) return [];
 
     return saved.filter(isCharacter).map(character => ({
-      id: character.id || crypto.randomUUID(),
+      id: typeof character.id === "string" && character.id.trim() ? character.id : crypto.randomUUID(),
       name: character.name,
       role: character.role,
       description: character.description,
@@ -181,6 +182,30 @@ function isCharacterRelationship(value: unknown): value is CharacterRelationship
     typeof record.description === "string";
 }
 
+function validUniqueRelationships(
+  values: unknown[],
+  characterIds: Set<string>,
+): CharacterRelationship[] {
+  const result: CharacterRelationship[] = [];
+  const seen = new Set<string>();
+
+  for (const value of values) {
+    if (!isCharacterRelationship(value)) continue;
+    if (value.sourceCharacterId === value.targetCharacterId) continue;
+    if (!characterIds.has(value.sourceCharacterId) || !characterIds.has(value.targetCharacterId)) continue;
+
+    const normalizedType = normalizeRelationshipType(value.type);
+    if (!normalizedType) continue;
+    const key = [value.sourceCharacterId, value.targetCharacterId, normalizedType].join("\\u0000");
+    if (seen.has(key)) continue;
+
+    seen.add(key);
+    result.push({ ...value, type: value.type.trim().replace(/\\s+/gu, " ") });
+  }
+
+  return result;
+}
+
 export class CharacterRelationshipRepository {
   private pendingWrite: Promise<void> = Promise.resolve();
 
@@ -190,21 +215,12 @@ export class CharacterRelationshipRepository {
     const saved = await this.storage.get<unknown>(RELATIONSHIPS_KEY);
     if (!Array.isArray(saved)) return [];
     const characterIds = new Set(characters.map(character => character.id));
-    return saved.filter(isCharacterRelationship).filter(relationship =>
-      relationship.sourceCharacterId !== relationship.targetCharacterId &&
-      characterIds.has(relationship.sourceCharacterId) &&
-      characterIds.has(relationship.targetCharacterId) &&
-      relationship.type.trim().length > 0,
-    );
+    return validUniqueRelationships(saved, characterIds);
   }
 
   save(relationships: CharacterRelationship[], characters: Character[]): Promise<void> {
     const characterIds = new Set(characters.map(character => character.id));
-    const snapshot = relationships.filter(relationship =>
-      relationship.sourceCharacterId !== relationship.targetCharacterId &&
-      characterIds.has(relationship.sourceCharacterId) &&
-      characterIds.has(relationship.targetCharacterId),
-    ).map(relationship => ({ ...relationship }));
+    const snapshot = validUniqueRelationships(relationships, characterIds);
     const write = this.pendingWrite.then(() => this.storage.set(RELATIONSHIPS_KEY, snapshot));
     this.pendingWrite = write.catch(() => undefined);
     return write;
