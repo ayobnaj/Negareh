@@ -2,7 +2,7 @@
 
 use tauri::State;
 
-use crate::storage::{DocumentRecord, FolderRecord, Storage};
+use crate::storage::{DocumentRecord, FolderRecord, ReferenceResolution, Storage};
 
 #[tauri::command]
 pub fn create_document(
@@ -16,6 +16,14 @@ pub fn create_document(
 #[tauri::command]
 pub fn list_documents(storage: State<'_, Storage>) -> Result<Vec<DocumentRecord>, String> {
     storage.list_documents()
+}
+
+#[tauri::command]
+pub fn resolve_references(
+    storage: State<'_, Storage>,
+    names: Vec<String>,
+) -> Result<Vec<ReferenceResolution>, String> {
+    storage.resolve_references(names)
 }
 
 #[tauri::command]
