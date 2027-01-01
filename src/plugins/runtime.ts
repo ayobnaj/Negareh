@@ -1,6 +1,5 @@
 import { storage } from "../services/storage";
 import type { EditorApi } from "../editor/features";
-import type { DocumentRecord } from "../types/storage";
 import type {
   NegarehPlugin,
   PluginContext,
