@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { EditorApi } from "../../editor/features";
-import type {
+import {
   CHARACTER_DATA_SERVICE_ID,
   CHARACTER_RELATIONSHIPS_CHANGED_EVENT,
+} from "../types";
+import type {
   CharacterDataService,
   CharacterRelationshipChange,
   NegarehPlugin,
