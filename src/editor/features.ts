@@ -41,3 +41,10 @@ export interface EditorApi {
   toggleLinePrefix(prefix: string): void;
   replaceSelectionWithDialogue(speaker: string): boolean;
 }
+
+export interface EditorDocumentLink {
+  label: string;
+  documentId: string;
+  from: number;
+  to: number;
+}
