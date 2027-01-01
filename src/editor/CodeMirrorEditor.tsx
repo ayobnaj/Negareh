@@ -21,6 +21,7 @@ export function CodeMirrorEditor({
   const host = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const editableCompartment = useRef(new Compartment());
+  const readOnlyCompartment = useRef(new Compartment());
   const changeHandler = useRef(onChange);
   const readyHandler = useRef(onEditorReady);
   changeHandler.current = onChange;
@@ -35,6 +36,7 @@ export function CodeMirrorEditor({
         createEditorExtensions(content => changeHandler.current(content)),
         EditorView.lineWrapping,
         editableCompartment.current.of(EditorView.editable.of(mode !== "reading")),
+        readOnlyCompartment.current.of(EditorState.readOnly.of(mode === "reading")),
       ],
     });
     const view = new EditorView({ state, parent: host.current });
@@ -50,9 +52,10 @@ export function CodeMirrorEditor({
 
   useEffect(() => {
     viewRef.current?.dispatch({
-      effects: editableCompartment.current.reconfigure(
-        EditorView.editable.of(mode !== "reading"),
-      ),
+      effects: [
+        editableCompartment.current.reconfigure(EditorView.editable.of(mode !== "reading")),
+        readOnlyCompartment.current.reconfigure(EditorState.readOnly.of(mode === "reading")),
+      ],
     });
   }, [mode]);
 
