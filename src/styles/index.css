@@ -662,7 +662,7 @@ button { color: inherit; font: inherit; }
   background: #202020; border: 1px solid var(--border); border-radius: 4px;
   font: inherit; font-size: 11px;
 }
-.character-plugin textarea { resize: vertical; line-height: 1.5; }
+.character-plugin textarea { resize: vertical; line-height: 1.5; }\n.character-plugin .character-search { margin-bottom: 2px; }
 .character-plugin button {
   min-height: 26px; padding: 4px 8px; color: #ddd; background: #303030;
   border: 1px solid #414141; border-radius: 4px; font-size: 10px; cursor: pointer;
