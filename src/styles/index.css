@@ -123,6 +123,48 @@ button { color: inherit; font: inherit; }
 .document-row:hover, .folder-row:hover { background: var(--surface-hover); }
 .document-row.is-active { color: #ededed; background: #303030; }
 .folder-row { color: #999; }
+.file-row-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 1px;
+  margin-left: auto;
+  opacity: 0;
+}
+.file-row:hover .file-row-actions,
+.file-row:focus-within .file-row-actions { opacity: 1; }
+.file-row-action {
+  display: grid;
+  width: 21px;
+  height: 22px;
+  place-items: center;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.file-row-action:hover { color: #fff; background: #3a3a3a; }
+.document-row-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.document-row-open span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .empty-state {
   padding: 4px 7px;
