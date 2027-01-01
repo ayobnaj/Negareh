@@ -78,7 +78,7 @@ A resolved `@reference` can be converted from the reference popup into a standar
 
 ### Plugin API and runtime
 
-The internal plugin API is defined under `src/plugins/`. It provides:
+The internal plugin API is defined under `src/plugins/`. The runtime isolates failures in event and service listeners, performs best-effort reverse-order cleanup, and exposes explicit activating and deactivating states. Plugin commands can execute only commands registered by the calling plugin. The API provides:
 - Document list, lookup, read, and write operations.
 - Plugin-scoped persistent storage and settings, backed by the SQLite `plugin_data` table.
 - Plugin command registration and execution.
