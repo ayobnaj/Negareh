@@ -35,7 +35,7 @@ function CharacterItem({
     <article className="character-item">
       <input value={name} aria-label="Character name" onChange={event => setName(event.target.value)}
         onBlur={() => {
-          const cleanName = name.trim().replace(/\\s+/gu, " ");
+          const cleanName = name.trim().replace(/\s+/gu, " ");
           if (cleanName && onCommit(character.id, { name: cleanName })) setName(cleanName);
         }} />
       <input value={role} aria-label="Character role" placeholder="Role"
@@ -128,7 +128,7 @@ function CharacterPanel({ context }: { context: PluginContext }) {
 
   const editCharacter = (id: string, changes: Partial<Pick<Character, "name" | "role" | "description">>): boolean => {
     if (changes.name !== undefined) {
-      const cleanName = changes.name.trim().replace(/\\s+/gu, " ");
+      const cleanName = changes.name.trim().replace(/\s+/gu, " ");
       if (!cleanName) {
         setError("Character name cannot be empty.");
         return false;
