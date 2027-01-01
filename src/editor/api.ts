@@ -55,7 +55,7 @@ export function createEditorApi(view: EditorView): EditorApi {
     getDocumentLinks().find(link => position >= link.from && position < link.to) ?? null;
 
   const linkReference = (reference: EditorReference, documentId: string): boolean => {
-    if (view.state.facet(EditorState.readOnly)) return false;
+    if (view.state.facet(EditorState.readOnly) || !/^[a-zA-Z0-9-]+$/u.test(documentId)) return false;
     const current = view.state.sliceDoc(reference.from, reference.to);
     if (current !== `@${reference.name}`) return false;
     const target = `[${reference.name}](negareh://document/${documentId})`;
@@ -66,7 +66,7 @@ export function createEditorApi(view: EditorView): EditorApi {
 
   const insertDocumentLink = (documentId: string, label: string): void => {
     if (view.state.facet(EditorState.readOnly)) return;
-    const safeLabel = label.split("\\\\").join("").split("]").join("").trim();
+    const safeLabel = label.split(String.fromCharCode(92)).join("").split("]").join("").trim();
     if (!safeLabel || !/^[a-zA-Z0-9-]+$/u.test(documentId)) return;
     view.dispatch(view.state.replaceSelection(`[${safeLabel}](negareh://document/${documentId})`));
     view.focus();
