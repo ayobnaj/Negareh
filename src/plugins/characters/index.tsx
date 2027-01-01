@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { EditorApi } from "../../editor/features";
 import type {
+  CHARACTER_DATA_SERVICE_ID,
+  CHARACTER_RELATIONSHIPS_CHANGED_EVENT,
   CharacterDataService,
   CharacterRelationshipChange,
   NegarehPlugin,
@@ -24,9 +26,6 @@ import {
 } from "./model";
 
 const SETTINGS_KEY = "preferences";
-const CHARACTER_DATA_SERVICE_ID = "negareh.characters.data";
-export const CHARACTER_RELATIONSHIPS_CHANGED_EVENT = "characters:relationships-changed";
-
 function createCharacterDataService(context: PluginContext): CharacterDataService {
   const characters = new CharacterRepository(context.storage);
   const relationships = new CharacterRelationshipRepository(context.storage);
@@ -65,7 +64,11 @@ function createCharacterDataService(context: PluginContext): CharacterDataServic
       if (!state.characters.some(character => character.id === id)) return false;
       const nextCharacters = removeCharacter(state.characters, id);
       const nextRelationships = removeCharacterRelationships(state.relationships, id);
+      const removedRelationships = state.relationships.filter(item =>
+        item.sourceCharacterId === id || item.targetCharacterId === id,
+      );
       await save(nextCharacters, nextRelationships);
+      removedRelationships.forEach(relationship => publish("deleted", relationship));
       return true;
     }),
     listRelationships: async () => (await load()).relationships,
@@ -80,7 +83,7 @@ function createCharacterDataService(context: PluginContext): CharacterDataServic
         input.sourceCharacterId,
         input.targetCharacterId,
         input.type,
-        input.description,
+        input.description ?? "",
       );
       if (findRelationshipConflict(state.relationships, relationship)) {
         throw new Error("This relationship already exists.");
