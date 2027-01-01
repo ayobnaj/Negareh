@@ -40,7 +40,7 @@ export interface StableDocumentLinkToken extends InlineToken {
   documentId: string;
 }
 
-const documentLinkPattern = /\\[([^\\]\\n]+)\\]\\(negareh:\\/\\/document\\/([a-zA-Z0-9-]+)\\)/gu;
+const documentLinkPattern = /\[([^\]\n]+)\]\(negareh:\/\/document\/([a-zA-Z0-9-]+)\)/gu;
 
 export function scanDocumentLinks(text: string, lineFrom: number): StableDocumentLinkToken[] {
   const tokens: StableDocumentLinkToken[] = [];
