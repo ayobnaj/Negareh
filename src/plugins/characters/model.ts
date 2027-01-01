@@ -118,7 +118,7 @@ export interface CharacterRelationship {
 const RELATIONSHIPS_KEY = "relationships";
 
 export function normalizeRelationshipType(value: string): string {
-  return value.normalize("NFKC").trim().replace(/\\s+/gu, " ").toLowerCase();
+  return value.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
 }
 
 export function createCharacterRelationship(
