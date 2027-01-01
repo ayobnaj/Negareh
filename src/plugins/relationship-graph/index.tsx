@@ -5,12 +5,72 @@ import type { CharacterDataService, CharacterRelationshipChange, NegarehPlugin, 
 interface GraphPoint { x: number; y: number }
 interface ActiveDrag { characterId: string; pointerId: number; startX: number; startY: number; origin: GraphPoint }
 
-function getNodePoints(characters: PluginCharacterRecord[]): Record<string, GraphPoint> {
-  const columns = 5, horizontalGap = 136, verticalGap = 126, left = 78, top = 62;
-  return Object.fromEntries(characters.map((character, index) => [character.id, {
-    x: left + (index % columns) * horizontalGap,
-    y: top + Math.floor(index / columns) * verticalGap,
-  }]));
+function getGraphSize(characterCount: number) {
+  const columns = Math.max(1, Math.ceil(Math.sqrt(characterCount)));
+  const rows = Math.max(1, Math.ceil(characterCount / columns));
+  return {
+    width: Math.max(720, columns * 170 + 100),
+    height: Math.max(360, rows * 150 + 100),
+  };
+}
+
+function getNodePoints(
+  characters: PluginCharacterRecord[],
+  relationships: PluginCharacterRelationship[],
+  width: number,
+  height: number,
+): Record<string, GraphPoint> {
+  if (characters.length === 0) return {};
+  const center = { x: width / 2, y: height / 2 };
+  const radius = Math.max(70, Math.min(width, height) * 0.34);
+  const points = characters.map((character, index) => {
+    const angle = (Math.PI * 2 * index) / characters.length - Math.PI / 2;
+    return { id: character.id, x: center.x + Math.cos(angle) * radius, y: center.y + Math.sin(angle) * radius };
+  });
+  const indexById = new Map(points.map((point, index) => [point.id, index]));
+  const edges = relationships.flatMap(relationship => {
+    const source = indexById.get(relationship.sourceCharacterId);
+    const target = indexById.get(relationship.targetCharacterId);
+    return source === undefined || target === undefined ? [] : [{ source, target }];
+  });
+  const idealDistance = Math.sqrt((width * height) / characters.length) * 0.72;
+
+  // A deterministic force layout groups connected characters and separates unrelated nodes.
+  for (let iteration = 0; iteration < 100; iteration += 1) {
+    const forces = points.map(() => ({ x: 0, y: 0 }));
+    for (let a = 0; a < points.length; a += 1) {
+      for (let b = a + 1; b < points.length; b += 1) {
+        const dx = points[a].x - points[b].x;
+        const dy = points[a].y - points[b].y;
+        const distance = Math.max(1, Math.hypot(dx, dy));
+        const force = (idealDistance * idealDistance) / distance;
+        const fx = (dx / distance) * force;
+        const fy = (dy / distance) * force;
+        forces[a].x += fx; forces[a].y += fy;
+        forces[b].x -= fx; forces[b].y -= fy;
+      }
+    }
+    for (const edge of edges) {
+      const dx = points[edge.target].x - points[edge.source].x;
+      const dy = points[edge.target].y - points[edge.source].y;
+      const distance = Math.max(1, Math.hypot(dx, dy));
+      const force = ((distance - idealDistance) * 0.035);
+      const fx = (dx / distance) * force;
+      const fy = (dy / distance) * force;
+      forces[edge.source].x += fx; forces[edge.source].y += fy;
+      forces[edge.target].x -= fx; forces[edge.target].y -= fy;
+    }
+    const cooling = 1 - iteration / 100;
+    points.forEach((point, index) => {
+      forces[index].x += (center.x - point.x) * 0.012;
+      forces[index].y += (center.y - point.y) * 0.012;
+      const magnitude = Math.max(1, Math.hypot(forces[index].x, forces[index].y));
+      const step = Math.min(18 * cooling, magnitude);
+      point.x = Math.max(52, Math.min(width - 52, point.x + (forces[index].x / magnitude) * step));
+      point.y = Math.max(52, Math.min(height - 52, point.y + (forces[index].y / magnitude) * step));
+    });
+  }
+  return Object.fromEntries(points.map(({ id, x, y }) => [id, { x, y }]));
 }
 
 function RelationshipGraphPanel({ context }: { context: PluginContext }) {
@@ -53,9 +113,11 @@ function RelationshipGraphPanel({ context }: { context: PluginContext }) {
     return () => { active = false; unsubscribe(); };
   }, [context, service]);
 
+  const { width: graphWidth, height: graphHeight } = getGraphSize(characters.length);
+
   useEffect(() => {
     setNodePoints(previous => {
-      const defaults = getNodePoints(characters);
+      const defaults = getNodePoints(characters, relationships, graphWidth, graphHeight);
       return Object.fromEntries(characters.map(character => [character.id, previous[character.id] ?? defaults[character.id]]));
     });
     if (characters.length === 0) {
@@ -66,7 +128,7 @@ function RelationshipGraphPanel({ context }: { context: PluginContext }) {
     if (!characters.some(character => character.id === targetCharacterId) || targetCharacterId === sourceCharacterId) {
       setTargetCharacterId(characters.find(character => character.id !== sourceCharacterId)?.id ?? "");
     }
-  }, [characters, selectedCharacterId, sourceCharacterId, targetCharacterId]);
+  }, [characters, relationships, graphWidth, graphHeight, selectedCharacterId, sourceCharacterId, targetCharacterId]);
 
   useEffect(() => {
     if (selectedRelationshipId && !relationships.some(item => item.id === selectedRelationshipId)) setSelectedRelationshipId(null);
@@ -78,16 +140,21 @@ function RelationshipGraphPanel({ context }: { context: PluginContext }) {
   const visibleRelationships = selectedCharacterId
     ? relationships.filter(item => item.sourceCharacterId === selectedCharacterId || item.targetCharacterId === selectedCharacterId)
     : relationships;
-  const columns = Math.min(5, Math.max(1, characters.length));
-  const graphWidth = Math.max(720, (columns - 1) * 136 + 156);
-  const graphHeight = Math.max(190, Math.ceil(characters.length / 5) * 126 + 30);
+  const edgeGroups = useMemo(() => {
+    const groups = new Map<string, PluginCharacterRelationship[]>();
+    relationships.forEach(relationship => {
+      const pair = [relationship.sourceCharacterId, relationship.targetCharacterId].sort().join("::");
+      groups.set(pair, [...(groups.get(pair) ?? []), relationship]);
+    });
+    return groups;
+  }, [relationships]);
 
   useEffect(() => {
     setEditType(selectedRelationship?.type ?? "");
     setEditDescription(selectedRelationship?.description ?? "");
   }, [selectedRelationshipId, selectedRelationship?.type, selectedRelationship?.description]);
 
-  const arrangeNodes = () => setNodePoints(getNodePoints(characters));
+  const arrangeNodes = () => setNodePoints(getNodePoints(characters, relationships, graphWidth, graphHeight));
   const startDrag = (event: PointerEvent<SVGGElement>, character: PluginCharacterRecord) => {
     const point = nodePoints[character.id];
     if (!point || event.button !== 0) return;
@@ -165,15 +232,25 @@ function RelationshipGraphPanel({ context }: { context: PluginContext }) {
                 const dx = target.x - source.x, dy = target.y - source.y, distance = Math.hypot(dx, dy) || 1;
                 const x1 = source.x + dx / distance * 34, y1 = source.y + dy / distance * 34;
                 const x2 = target.x - dx / distance * 38, y2 = target.y - dy / distance * 38;
+                const pairKey = [relationship.sourceCharacterId, relationship.targetCharacterId].sort().join("::");
+                const parallel = edgeGroups.get(pairKey) ?? [relationship];
+                const lane = parallel.findIndex(item => item.id === relationship.id);
+                const offset = (lane - (parallel.length - 1) / 2) * 24;
+                const normalX = -dy / distance, normalY = dx / distance;
+                const controlX = (x1 + x2) / 2 + normalX * offset;
+                const controlY = (y1 + y2) / 2 + normalY * offset;
+                const labelX = (x1 + 2 * controlX + x2) / 4;
+                const labelY = (y1 + 2 * controlY + y2) / 4 - 7;
+                const path = `M ${x1} ${y1} Q ${controlX} ${controlY} ${x2} ${y2}`;
                 const selected = relationship.id === selectedRelationshipId;
                 return (
                   <g key={relationship.id} className={`relationship-edge-group ${selected ? "is-selected" : ""}`}
                     role="button" tabIndex={0} aria-label={`${sourceCharacter?.name} to ${targetCharacter?.name}: ${relationship.type}`}
                     onClick={() => setSelectedRelationshipId(relationship.id)}
                     onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedRelationshipId(relationship.id); } }}>
-                    <line className="relationship-edge-hit" x1={x1} y1={y1} x2={x2} y2={y2} />
-                    <line className="relationship-edge" x1={x1} y1={y1} x2={x2} y2={y2} markerEnd="url(#relationship-graph-arrow)" />
-                    <text className="relationship-edge-label" x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 8}>{relationship.type}</text>
+                    <path className="relationship-edge-hit" d={path} />
+                    <path className="relationship-edge" d={path} markerEnd="url(#relationship-graph-arrow)" />
+                    <text className="relationship-edge-label" x={labelX} y={labelY}>{relationship.type}</text>
                     <title>{sourceCharacter?.name} → {targetCharacter?.name}: {relationship.type}</title>
                   </g>
                 );
