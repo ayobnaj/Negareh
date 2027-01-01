@@ -1,3 +1,8 @@
+use tauri::Manager;
+
+mod commands;
+mod storage;
+
 #[tauri::command]
 fn app_name() -> &'static str {
     "Negareh"
@@ -6,7 +11,24 @@ fn app_name() -> &'static str {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![app_name])
+        .setup(|app| {
+            let app_data_dir = app.path().app_data_dir()?;
+            let storage = storage::Storage::initialize(app_data_dir)
+                .map_err(std::io::Error::other)?;
+            app.manage(storage);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            app_name,
+            commands::create_document,
+            commands::list_documents,
+            commands::read_document,
+            commands::write_document,
+            commands::rename_document,
+            commands::delete_document,
+            commands::create_folder,
+            commands::list_folders
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Negareh");
 }
