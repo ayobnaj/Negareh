@@ -55,6 +55,15 @@ pub fn delete_document(storage: State<'_, Storage>, id: String) -> Result<(), St
 }
 
 #[tauri::command]
+pub fn move_document(
+    storage: State<'_, Storage>,
+    id: String,
+    folder_id: Option<String>,
+) -> Result<(), String> {
+    storage.move_document(id, folder_id)
+}
+
+#[tauri::command]
 pub fn create_folder(
     storage: State<'_, Storage>,
     name: String,
@@ -66,4 +75,27 @@ pub fn create_folder(
 #[tauri::command]
 pub fn list_folders(storage: State<'_, Storage>) -> Result<Vec<FolderRecord>, String> {
     storage.list_folders()
+}
+
+#[tauri::command]
+pub fn rename_folder(
+    storage: State<'_, Storage>,
+    id: String,
+    name: String,
+) -> Result<(), String> {
+    storage.rename_folder(id, name)
+}
+
+#[tauri::command]
+pub fn move_folder(
+    storage: State<'_, Storage>,
+    id: String,
+    parent_id: Option<String>,
+) -> Result<(), String> {
+    storage.move_folder(id, parent_id)
+}
+
+#[tauri::command]
+pub fn delete_folder(storage: State<'_, Storage>, id: String) -> Result<(), String> {
+    storage.delete_folder(id)
 }
