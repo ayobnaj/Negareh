@@ -174,13 +174,13 @@ export default function App() {
                   ))}
                   </div>
                   <div className="format-tools" aria-label="Markdown formatting">
-                    <button className="tool-button" type="button" title="Bold" aria-label="Bold" onClick={() => format("**")}><Bold size={15} /></button>
-                    <button className="tool-button" type="button" title="Italic" aria-label="Italic" onClick={() => format("*")}><Italic size={15} /></button>
-                    <button className="tool-button" type="button" title="Heading" aria-label="Heading" onClick={() => togglePrefix("# ")}><Heading1 size={16} /></button>
-                    <button className="tool-button" type="button" title="Bullet list" aria-label="Bullet list" onClick={() => togglePrefix("- ")}><List size={15} /></button>
-                    <button className="tool-button" type="button" title="Quote" aria-label="Quote" onClick={() => togglePrefix("> ")}><Quote size={15} /></button>
-                    <button className="tool-button" type="button" title="Inline code" aria-label="Inline code" onClick={() => format("`")}><Code size={15} /></button>
-                    <button className="tool-button" type="button" title="Convert selection to dialogue" aria-label="Convert selection to dialogue" onClick={convertSelectionToDialogue}><MessageSquareText size={15} /></button>
+                    <button disabled={editorMode === "reading"} className="tool-button" type="button" title="Bold" aria-label="Bold" onClick={() => format("**")}><Bold size={15} /></button>
+                    <button disabled={editorMode === "reading"} className="tool-button" type="button" title="Italic" aria-label="Italic" onClick={() => format("*")}><Italic size={15} /></button>
+                    <button disabled={editorMode === "reading"} className="tool-button" type="button" title="Heading" aria-label="Heading" onClick={() => togglePrefix("# ")}><Heading1 size={16} /></button>
+                    <button disabled={editorMode === "reading"} className="tool-button" type="button" title="Bullet list" aria-label="Bullet list" onClick={() => togglePrefix("- ")}><List size={15} /></button>
+                    <button disabled={editorMode === "reading"} className="tool-button" type="button" title="Quote" aria-label="Quote" onClick={() => togglePrefix("> ")}><Quote size={15} /></button>
+                    <button disabled={editorMode === "reading"} className="tool-button" type="button" title="Inline code" aria-label="Inline code" onClick={() => format("`")}><Code size={15} /></button>
+                    <button disabled={editorMode === "reading"} className="tool-button" type="button" title="Convert selection to dialogue" aria-label="Convert selection to dialogue" onClick={convertSelectionToDialogue}><MessageSquareText size={15} /></button>
                   </div>
                 </div>
                 <button
