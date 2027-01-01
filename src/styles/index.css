@@ -456,3 +456,23 @@ button { color: inherit; font: inherit; }
   font-size: 10px;
   white-space: nowrap;
 }
+
+.reference-popup-choice {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.reference-popup-choice .reference-popup-result { flex: 1; min-width: 0; }
+.reference-popup-link {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  place-items: center;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.reference-popup-link:hover { color: #e7e7e7; background: #333; }
