@@ -9,4 +9,6 @@ export const storage = {
   createFolder: (name: string, parentId: string | null = null) =>
     invoke<FolderRecord>("create_folder", { name, parentId }),
   readDocument: (id: string) => invoke<string>("read_document", { id }),
+  writeDocument: (id: string, content: string) =>
+    invoke<number>("write_document", { id, content }),
 };
