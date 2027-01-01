@@ -261,3 +261,16 @@ Implementation must follow this specification. Do not introduce functionality ou
 Keep Rust responsible for backend logic, storage, data processing, and plugin processing. Keep React and TypeScript responsible for the user interface and its contracts. Keep CodeMirror 6 as the independent text editor subsystem.
 
 The application must remain local-first and designed for personal use.
+
+
+## 14. Character Data Model
+
+Character Manager owns its data model in `src/plugins/characters/model.ts`. Keep data operations separate from React components.
+
+A character record contains:
+- `id`: stable unique identifier.
+- `name`: required display name.
+- `role`: optional role.
+- `description`: optional description.
+
+Name matching must normalize Unicode, Persian Yeh and Kaf variants, repeated whitespace, and letter case. Prevent a new or renamed character from using a normalized name that belongs to another character. Search must match the normalized name, role, and description. Keep character records in the existing plugin-scoped storage key. Preserve existing records without requiring a migration for this model separation. Serialize writes so an older save cannot overwrite a newer edit.
