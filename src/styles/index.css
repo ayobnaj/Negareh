@@ -604,3 +604,52 @@ button { color: inherit; font: inherit; }
   font-size: 11px;
   font-weight: 600;
 }
+
+
+/* Plugin-specific settings */
+.plugin-manager-item { flex-wrap: wrap; }
+.plugin-manager-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+}
+.plugin-settings-toggle,
+.plugin-settings-close {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.plugin-settings-toggle:hover,
+.plugin-settings-close:hover {
+  color: #eee;
+  background: var(--surface-hover);
+}
+.plugin-settings-panel {
+  flex: 1 0 100%;
+  min-width: 0;
+  margin-top: 5px;
+  overflow: hidden;
+  border-top: 1px solid var(--border);
+}
+.plugin-settings-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  color: #d8d8d8;
+  font-size: 11px;
+  font-weight: 600;
+}
+.plugin-settings-close { width: 22px; height: 22px; border: 0; }
+.plugin-settings-content {
+  padding: 4px 0 2px;
+  color: #c9c9c9;
+  font-size: 11px;
+}
