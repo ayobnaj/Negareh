@@ -6,7 +6,7 @@ import { CodeMirrorEditor } from "../editor/CodeMirrorEditor";
 import type { EditorApi, EditorMode, EditorReferenceEvent } from "../editor/features";
 import { storage } from "../services/storage";
 import type { DocumentRecord, FolderRecord, ReferenceResolution } from "../types/storage";
-import { PluginHost, pluginRuntime } from "../plugins";
+import { PluginHost, PluginManager, pluginRuntime } from "../plugins";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -404,7 +404,9 @@ export default function App() {
           )}
         </section>
         <aside className="sidebar sidebar-right" aria-label="Plugin panels">
-          <div className="sidebar-heading"><span>Panels</span><PanelRight size={16} /></div>
+          <div className="sidebar-heading"><span>Plugins</span><PanelRight size={16} /></div>
+          <PluginManager />
+          <div className="plugin-panels-heading">Active panels</div>
           <PluginHost />
         </aside>
       </div>
