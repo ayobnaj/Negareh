@@ -131,6 +131,15 @@ export default function App() {
     }
   };
 
+  const handleDocumentLinkClick = async (documentId: string) => {
+    try {
+      const document = await storage.getDocument(documentId);
+      await openDocument(document);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+  };
+
   const handleReferenceClick = async (event: EditorReferenceEvent) => {
     const request = ++referenceRequest.current;
     try {
@@ -165,6 +174,7 @@ export default function App() {
     referenceSubscriptions.current = [
       api.onReferenceHover(event => { void showReference(event); }),
       api.onReferenceClick(event => { void handleReferenceClick(event); }),
+      api.onDocumentLinkClick(event => { void handleDocumentLinkClick(event.link.documentId); }),
     ];
   };
 
