@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  BookOpen, FilePlus2, Files, Folder, FolderPlus, PanelRight, Settings,
+  Bold, BookOpen, Code, FilePlus2, Files, Folder, FolderPlus, Heading1, Italic, List, MessageSquareText, PanelRight, Quote, Settings,
 } from "lucide-react";
 import { CodeMirrorEditor } from "../editor/CodeMirrorEditor";
-import type { EditorMode } from "../editor/features";
+import type { EditorApi, EditorMode } from "../editor/features";
 import { storage } from "../services/storage";
 import type { DocumentRecord, FolderRecord } from "../types/storage";
 
@@ -25,7 +25,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
-  const savedContent = useRef("");
+  const editorApi = useRef<EditorApi | null>(null);\n  const savedContent = useRef("");
   const openRequest = useRef(0);
   const activeDocumentId = useRef<string | null>(null);
   const currentContent = useRef("");
@@ -114,6 +114,12 @@ export default function App() {
     }
   };
 
+  const format = (before: string, after = before) => editorApi.current?.formatSelection(before, after);
+  const convertSelectionToDialogue = () => {
+    const speaker = window.prompt("Speaker name");
+    if (speaker?.trim()) editorApi.current?.replaceSelectionWithDialogue(speaker);
+  };
+
   const saveLabel = saveState === "saving" ? "Saving…" :
     saveState === "saved" ? "Saved" : saveState === "error" ? "Save failed" : "Ready";
   const wordCount = countWords(documentContent);
@@ -163,6 +169,16 @@ export default function App() {
                       {mode === "live" ? "Live" : mode === "write" ? "Write" : "Reading"}
                     </button>
                   ))}
+                  </div>
+                  <div className="format-tools" aria-label="Markdown formatting">
+                    <button className="tool-button" type="button" title="Bold" aria-label="Bold" onClick={() => format("**")}><Bold size={15} /></button>
+                    <button className="tool-button" type="button" title="Italic" aria-label="Italic" onClick={() => format("*")}><Italic size={15} /></button>
+                    <button className="tool-button" type="button" title="Heading" aria-label="Heading" onClick={() => format("# ", "")}><Heading1 size={16} /></button>
+                    <button className="tool-button" type="button" title="Bullet list" aria-label="Bullet list" onClick={() => format("- ", "")}><List size={15} /></button>
+                    <button className="tool-button" type="button" title="Quote" aria-label="Quote" onClick={() => format("> ", "")}><Quote size={15} /></button>
+                    <button className="tool-button" type="button" title="Inline code" aria-label="Inline code" onClick={() => format("`")}><Code size={15} /></button>
+                    <button className="tool-button" type="button" title="Convert selection to dialogue" aria-label="Convert selection to dialogue" onClick={convertSelectionToDialogue}><MessageSquareText size={15} /></button>
+                  </div>
                 </div>
                 <button
                   className={`focus-button ${focusMode ? "is-active" : ""}`}
