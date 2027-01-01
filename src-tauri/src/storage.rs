@@ -282,6 +282,17 @@ impl Storage {
         Ok(())
     }
 
+    pub fn move_document(&self, id: String, folder_id: Option<String>) -> Result<(), String> {
+        let connection = self.connection.lock().map_err(storage_error)?;
+        let changed = connection
+            .execute(
+                "UPDATE documents SET folder_id = ?1, updated_at = ?2 WHERE id = ?3",
+                params![folder_id, timestamp(), id],
+            )
+            .map_err(storage_error)?;
+        ensure_found(changed, "Document")
+    }
+
     pub fn create_folder(
         &self,
         name: String,
@@ -329,6 +340,67 @@ impl Storage {
             .map_err(storage_error)?;
 
         rows.collect::<Result<Vec<_>, _>>().map_err(storage_error)
+    }
+
+    pub fn rename_folder(&self, id: String, name: String) -> Result<(), String> {
+        let name = validate_name(name)?;
+        let connection = self.connection.lock().map_err(storage_error)?;
+        let changed = connection
+            .execute("UPDATE folders SET name = ?1 WHERE id = ?2", params![name, id])
+            .map_err(storage_error)?;
+        ensure_found(changed, "Folder")
+    }
+
+    pub fn move_folder(&self, id: String, parent_id: Option<String>) -> Result<(), String> {
+        if parent_id.as_deref() == Some(id.as_str()) {
+            return Err("A folder cannot be moved into itself".to_string());
+        }
+        let connection = self.connection.lock().map_err(storage_error)?;
+        let exists: bool = connection
+            .query_row("SELECT EXISTS(SELECT 1 FROM folders WHERE id = ?1)", params![id], |row| row.get(0))
+            .map_err(storage_error)?;
+        if !exists {
+            return Err("Folder not found".to_string());
+        }
+        if let Some(parent) = parent_id.as_deref() {
+            let creates_cycle: bool = connection
+                .query_row(
+                    "WITH RECURSIVE descendants(id) AS (
+                        SELECT id FROM folders WHERE parent_id = ?1
+                        UNION ALL
+                        SELECT folders.id FROM folders
+                        JOIN descendants ON folders.parent_id = descendants.id
+                    )
+                    SELECT EXISTS(SELECT 1 FROM descendants WHERE id = ?2)",
+                    params![id, parent],
+                    |row| row.get(0),
+                )
+                .map_err(storage_error)?;
+            if creates_cycle {
+                return Err("A folder cannot be moved into one of its descendants".to_string());
+            }
+        }
+        let changed = connection
+            .execute("UPDATE folders SET parent_id = ?1 WHERE id = ?2", params![parent_id, id])
+            .map_err(storage_error)?;
+        ensure_found(changed, "Folder")
+    }
+
+    pub fn delete_folder(&self, id: String) -> Result<(), String> {
+        let connection = self.connection.lock().map_err(storage_error)?;
+        let has_documents: bool = connection
+            .query_row("SELECT EXISTS(SELECT 1 FROM documents WHERE folder_id = ?1)", params![id], |row| row.get(0))
+            .map_err(storage_error)?;
+        let has_children: bool = connection
+            .query_row("SELECT EXISTS(SELECT 1 FROM folders WHERE parent_id = ?1)", params![id], |row| row.get(0))
+            .map_err(storage_error)?;
+        if has_documents || has_children {
+            return Err("Folder must be empty before it can be deleted".to_string());
+        }
+        let changed = connection
+            .execute("DELETE FROM folders WHERE id = ?1", params![id])
+            .map_err(storage_error)?;
+        ensure_found(changed, "Folder")
     }
 
     fn document_file_name(&self, id: &str) -> Result<String, String> {
