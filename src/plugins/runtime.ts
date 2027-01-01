@@ -32,7 +32,18 @@ export class PluginRuntime {
   };
 
   private notify(): void {
-    this.listeners.forEach(listener => listener());
+    this.listeners.forEach(listener => {
+      try { listener(); } catch (error) { console.error("Plugin runtime listener failed:", error); }
+    });
+  }
+
+  private runCleanups(plugin: RegisteredPlugin): void {
+    const cleanups = plugin.cleanups.splice(0).reverse();
+    for (const cleanup of cleanups) {
+      try { cleanup(); } catch (error) {
+        console.error(`Plugin cleanup failed for ${plugin.definition.manifest.id}:`, error);
+      }
+    }
   }
 
   getEntries(): PluginRuntimeEntry[] {
@@ -86,7 +97,7 @@ export class PluginRuntime {
       await plugin.definition.activate(context);
       plugin.entry = { manifest: plugin.definition.manifest, status: "enabled" };
     } catch (error) {
-      plugin.cleanups.splice(0).reverse().forEach(cleanup => cleanup());
+      this.runCleanups(plugin);
       this.removePluginPanels(id);
       plugin.context = null;
       plugin.entry = {
@@ -100,19 +111,28 @@ export class PluginRuntime {
 
   async disable(id: string): Promise<void> {
     const plugin = this.plugins.get(id);
-    if (!plugin || plugin.entry.status === "disabled") return;
+    if (!plugin || plugin.entry.status === "disabled" || plugin.entry.status === "deactivating") return;
+    plugin.entry = { manifest: plugin.definition.manifest, status: "deactivating" };
+    this.notify();
+
+    let deactivationError: string | undefined;
     try {
       await plugin.definition.deactivate?.();
+    } catch (error) {
+      deactivationError = error instanceof Error ? error.message : String(error);
     } finally {
-      plugin.cleanups.splice(0).reverse().forEach(cleanup => cleanup());
+      this.runCleanups(plugin);
       this.removePluginPanels(id);
       for (const [commandId, command] of this.commands) {
         if (command.owner === id) this.commands.delete(commandId);
       }
       plugin.context = null;
-      plugin.entry = { manifest: plugin.definition.manifest, status: "disabled" };
+      plugin.entry = deactivationError
+        ? { manifest: plugin.definition.manifest, status: "error", error: deactivationError }
+        : { manifest: plugin.definition.manifest, status: "disabled" };
       this.notify();
     }
+    if (deactivationError) throw new Error(deactivationError);
   }
 
   private removePluginPanels(pluginId: string): void {
@@ -160,7 +180,9 @@ export class PluginRuntime {
       },
       commands: {
         register: (commandId, handler) => {
-          const fullId = `${pluginId}:${commandId}`;
+          const localId = commandId.trim();
+          if (!localId || localId.includes(":")) throw new Error("Plugin command IDs must be non-empty local IDs.");
+          const fullId = `${pluginId}:${localId}`;
           if (this.commands.has(fullId)) throw new Error(`Command already registered: ${fullId}`);
           this.commands.set(fullId, { owner: pluginId, handler });
           const cleanup = () => this.commands.delete(fullId);
@@ -168,8 +190,9 @@ export class PluginRuntime {
           return cleanup;
         },
         execute: async commandId => {
-          const command = this.commands.get(commandId.includes(":") ? commandId : `${pluginId}:${commandId}`);
-          if (!command) return false;
+          if (!commandId.trim() || commandId.includes(":")) return false;
+          const command = this.commands.get(`${pluginId}:${commandId}`);
+          if (!command || command.owner !== pluginId) return false;
           await command.handler();
           return true;
         },
@@ -180,11 +203,15 @@ export class PluginRuntime {
           if (this.services.has(serviceId)) throw new Error(`Service already registered: ${serviceId}`);
           const registration = { owner: pluginId, value: service as unknown };
           this.services.set(serviceId, registration);
-          this.serviceListeners.get(serviceId)?.forEach(listener => listener(service));
+          this.serviceListeners.get(serviceId)?.forEach(listener => {
+            try { listener(service); } catch (error) { console.error(`Service listener failed for ${serviceId}:`, error); }
+          });
           const cleanup = () => {
             if (this.services.get(serviceId) !== registration) return;
             this.services.delete(serviceId);
-            this.serviceListeners.get(serviceId)?.forEach(listener => listener(null));
+            this.serviceListeners.get(serviceId)?.forEach(listener => {
+              try { listener(null); } catch (error) { console.error(`Service listener failed for ${serviceId}:`, error); }
+            });
           };
           this.plugins.get(pluginId)?.cleanups.push(cleanup);
           return cleanup;
@@ -216,7 +243,9 @@ export class PluginRuntime {
           return cleanup;
         },
         emit: <T,>(name: string, payload: T) => {
-          this.events.get(name)?.forEach(listener => listener(payload));
+          this.events.get(name)?.forEach(listener => {
+            try { listener(payload); } catch (error) { console.error(`Plugin event listener failed for ${name}:`, error); }
+          });
         },
       },
       ui: {
