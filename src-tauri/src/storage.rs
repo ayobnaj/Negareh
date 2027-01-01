@@ -27,8 +27,6 @@ pub struct DocumentRecord {
 }
 
 #[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-#[derive(Debug, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReferenceStatus {
     Unresolved,
@@ -44,6 +42,8 @@ pub struct ReferenceResolution {
     pub matches: Vec<DocumentRecord>,
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FolderRecord {
     pub id: String,
     pub name: String,
