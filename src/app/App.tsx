@@ -19,6 +19,10 @@ export default function App() {
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const savedContent = useRef("");
   const openRequest = useRef(0);
+  const activeDocumentId = useRef<string | null>(null);
+  const currentContent = useRef("");
+  activeDocumentId.current = activeDocument?.id ?? null;
+  currentContent.current = documentContent;
 
   const refreshLibrary = useCallback(async () => {
     try {
@@ -65,7 +69,7 @@ export default function App() {
       setSaveState("saving");
       try {
         await storage.writeDocument(documentId, content);
-        if (activeDocument?.id === documentId && documentContent === content) {
+        if (activeDocumentId.current === documentId && currentContent.current === content) {
           savedContent.current = content;
           setSaveState("saved");
           setError(null);
