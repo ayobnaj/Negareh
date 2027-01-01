@@ -10,6 +10,13 @@ export const storage = {
     invoke<DocumentRecord>("create_document", { title, folderId }),
   createFolder: (name: string, parentId: string | null = null) =>
     invoke<FolderRecord>("create_folder", { name, parentId }),
+  renameFolder: (id: string, name: string) =>
+    invoke<void>("rename_folder", { id, name }),
+  moveFolder: (id: string, parentId: string | null) =>
+    invoke<void>("move_folder", { id, parentId }),
+  deleteFolder: (id: string) => invoke<void>("delete_folder", { id }),
+  moveDocument: (id: string, folderId: string | null) =>
+    invoke<void>("move_document", { id, folderId }),
   readDocument: (id: string) => invoke<string>("read_document", { id }),
   writeDocument: (id: string, content: string) =>
     invoke<number>("write_document", { id, content }),
