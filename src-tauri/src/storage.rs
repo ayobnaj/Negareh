@@ -1,0 +1,299 @@
+//! Local storage implementation.
+//!
+//! SQLite stores metadata and plugin-owned structured data. Document bodies
+//! stay in individual Markdown files under the application data directory.
+
+use std::{
+    fs,
+    path::PathBuf,
+    sync::Mutex,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::Serialize;
+use uuid::Uuid;
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentRecord {
+    pub id: String,
+    pub title: String,
+    pub folder_id: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderRecord {
+    pub id: String,
+    pub name: String,
+    pub parent_id: Option<String>,
+    pub created_at: i64,
+}
+
+pub struct Storage {
+    connection: Mutex<Connection>,
+    documents_dir: PathBuf,
+}
+
+impl Storage {
+    pub fn initialize(app_data_dir: PathBuf) -> Result<Self, String> {
+        let documents_dir = app_data_dir.join("documents");
+        let plugins_dir = app_data_dir.join("plugins");
+
+        fs::create_dir_all(&documents_dir).map_err(storage_error)?;
+        fs::create_dir_all(&plugins_dir).map_err(storage_error)?;
+
+        let database_path = app_data_dir.join("negareh.sqlite3");
+        let connection = Connection::open(database_path).map_err(storage_error)?;
+
+        connection
+            .execute_batch(
+                "
+                PRAGMA foreign_keys = ON;
+                PRAGMA journal_mode = WAL;
+
+                CREATE TABLE IF NOT EXISTS folders (
+                    id          TEXT PRIMARY KEY NOT NULL,
+                    name        TEXT NOT NULL,
+                    parent_id   TEXT REFERENCES folders(id) ON DELETE RESTRICT,
+                    created_at  INTEGER NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS documents (
+                    id          TEXT PRIMARY KEY NOT NULL,
+                    title       TEXT NOT NULL,
+                    folder_id   TEXT REFERENCES folders(id) ON DELETE SET NULL,
+                    file_name   TEXT NOT NULL UNIQUE,
+                    created_at  INTEGER NOT NULL,
+                    updated_at  INTEGER NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_documents_folder
+                    ON documents(folder_id);
+
+                CREATE TABLE IF NOT EXISTS plugin_data (
+                    plugin_id   TEXT NOT NULL,
+                    data_key    TEXT NOT NULL,
+                    data_value  TEXT NOT NULL,
+                    updated_at  INTEGER NOT NULL,
+                    PRIMARY KEY (plugin_id, data_key)
+                );
+
+                PRAGMA user_version = 1;
+                ",
+            )
+            .map_err(storage_error)?;
+
+        Ok(Self {
+            connection: Mutex::new(connection),
+            documents_dir,
+        })
+    }
+
+    pub fn create_document(
+        &self,
+        title: String,
+        folder_id: Option<String>,
+    ) -> Result<DocumentRecord, String> {
+        let title = validate_name(title)?;
+        let id = Uuid::new_v4().to_string();
+        let file_name = format!("{id}.md");
+        let path = self.documents_dir.join(&file_name);
+        let now = timestamp();
+
+        fs::write(&path, "").map_err(storage_error)?;
+
+        let result = (|| {
+            let connection = self.connection.lock().map_err(storage_error)?;
+            connection
+                .execute(
+                    "INSERT INTO documents (id, title, folder_id, file_name, created_at, updated_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
+                    params![id, title, folder_id, file_name, now],
+                )
+                .map_err(storage_error)?;
+            Ok(DocumentRecord {
+                id,
+                title,
+                folder_id,
+                created_at: now,
+                updated_at: now,
+            })
+        })();
+
+        if result.is_err() {
+            let _ = fs::remove_file(path);
+        }
+        result
+    }
+
+    pub fn list_documents(&self) -> Result<Vec<DocumentRecord>, String> {
+        let connection = self.connection.lock().map_err(storage_error)?;
+        let mut statement = connection
+            .prepare(
+                "SELECT id, title, folder_id, created_at, updated_at
+                 FROM documents ORDER BY updated_at DESC, title COLLATE NOCASE",
+            )
+            .map_err(storage_error)?;
+
+        let rows = statement
+            .query_map([], |row| {
+                Ok(DocumentRecord {
+                    id: row.get(0)?,
+                    title: row.get(1)?,
+                    folder_id: row.get(2)?,
+                    created_at: row.get(3)?,
+                    updated_at: row.get(4)?,
+                })
+            })
+            .map_err(storage_error)?;
+
+        rows.collect::<Result<Vec<_>, _>>().map_err(storage_error)
+    }
+
+    pub fn read_document(&self, id: String) -> Result<String, String> {
+        let file_name = self.document_file_name(&id)?;
+        fs::read_to_string(self.documents_dir.join(file_name)).map_err(storage_error)
+    }
+
+    pub fn write_document(&self, id: String, content: String) -> Result<i64, String> {
+        let file_name = self.document_file_name(&id)?;
+        let destination = self.documents_dir.join(file_name);
+        let temporary = self
+            .documents_dir
+            .join(format!(".{}.tmp", Uuid::new_v4()));
+
+        fs::write(&temporary, content).map_err(storage_error)?;
+        if let Err(error) = fs::rename(&temporary, &destination) {
+            let _ = fs::remove_file(&temporary);
+            return Err(storage_error(error));
+        }
+
+        let now = timestamp();
+        let connection = self.connection.lock().map_err(storage_error)?;
+        connection
+            .execute(
+                "UPDATE documents SET updated_at = ?1 WHERE id = ?2",
+                params![now, id],
+            )
+            .map_err(storage_error)?;
+        Ok(now)
+    }
+
+    pub fn rename_document(&self, id: String, title: String) -> Result<(), String> {
+        let title = validate_name(title)?;
+        let connection = self.connection.lock().map_err(storage_error)?;
+        let changed = connection
+            .execute(
+                "UPDATE documents SET title = ?1, updated_at = ?2 WHERE id = ?3",
+                params![title, timestamp(), id],
+            )
+            .map_err(storage_error)?;
+        ensure_found(changed, "Document")
+    }
+
+    pub fn delete_document(&self, id: String) -> Result<(), String> {
+        let file_name = self.document_file_name(&id)?;
+        let path = self.documents_dir.join(file_name);
+
+        fs::remove_file(&path).map_err(storage_error)?;
+
+        let connection = self.connection.lock().map_err(storage_error)?;
+        connection
+            .execute("DELETE FROM documents WHERE id = ?1", params![id])
+            .map_err(storage_error)?;
+        Ok(())
+    }
+
+    pub fn create_folder(
+        &self,
+        name: String,
+        parent_id: Option<String>,
+    ) -> Result<FolderRecord, String> {
+        let name = validate_name(name)?;
+        let id = Uuid::new_v4().to_string();
+        let now = timestamp();
+        let connection = self.connection.lock().map_err(storage_error)?;
+
+        connection
+            .execute(
+                "INSERT INTO folders (id, name, parent_id, created_at)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![id, name, parent_id, now],
+            )
+            .map_err(storage_error)?;
+
+        Ok(FolderRecord {
+            id,
+            name,
+            parent_id,
+            created_at: now,
+        })
+    }
+
+    pub fn list_folders(&self) -> Result<Vec<FolderRecord>, String> {
+        let connection = self.connection.lock().map_err(storage_error)?;
+        let mut statement = connection
+            .prepare(
+                "SELECT id, name, parent_id, created_at
+                 FROM folders ORDER BY name COLLATE NOCASE",
+            )
+            .map_err(storage_error)?;
+
+        let rows = statement
+            .query_map([], |row| {
+                Ok(FolderRecord {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    parent_id: row.get(2)?,
+                    created_at: row.get(3)?,
+                })
+            })
+            .map_err(storage_error)?;
+
+        rows.collect::<Result<Vec<_>, _>>().map_err(storage_error)
+    }
+
+    fn document_file_name(&self, id: &str) -> Result<String, String> {
+        let connection = self.connection.lock().map_err(storage_error)?;
+        connection
+            .query_row(
+                "SELECT file_name FROM documents WHERE id = ?1",
+                params![id],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(storage_error)?
+            .ok_or_else(|| "Document not found".to_string())
+    }
+}
+
+fn validate_name(value: String) -> Result<String, String> {
+    let value = value.trim().to_string();
+    if value.is_empty() {
+        return Err("Name cannot be empty".to_string());
+    }
+    Ok(value)
+}
+
+fn ensure_found(changed: usize, entity: &str) -> Result<(), String> {
+    if changed == 0 {
+        Err(format!("{entity} not found"))
+    } else {
+        Ok(())
+    }
+}
+
+fn timestamp() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs() as i64
+}
+
+fn storage_error(error: impl std::fmt::Display) -> String {
+    error.to_string()
+}
