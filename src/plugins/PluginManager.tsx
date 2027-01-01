@@ -60,7 +60,7 @@ export function PluginManager() {
       <div className="plugin-manager-list">
         {entries.map(entry => {
           const { manifest, status, error } = entry;
-          const busy = status === "activating";
+          const busy = status === "activating" || status === "deactivating";
           const enabled = status === "enabled";
           const message = actionErrors[manifest.id] ?? error;
 
@@ -101,7 +101,7 @@ export function PluginManager() {
                 title={enabled ? "Disable plugin" : "Enable plugin"}
               >
                 <Power size={13} />
-                {busy ? "Starting…" : enabled ? "Disable" : status === "error" ? "Retry" : "Enable"}
+                {status === "activating" ? "Starting…" : status === "deactivating" ? "Stopping…" : enabled ? "Disable" : status === "error" ? "Retry" : "Enable"}
               </button>
               </div>
               {openSettings === manifest.id && settingsPanels.filter(panel => panel.pluginId === manifest.id).map(panel => {
