@@ -21,7 +21,9 @@ export interface EditorDialogue {
 
 export interface EditorApi {
   getReferences(): EditorReference[];
+  getReferenceAt(position: number): EditorReference | null;
   getHashtags(): EditorHashtag[];
+  getHashtagAt(position: number): EditorHashtag | null;
   getDialogues(): EditorDialogue[];
   focus(): void;
   insertText(text: string): void;
