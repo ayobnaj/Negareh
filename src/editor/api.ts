@@ -44,7 +44,9 @@ export function createEditorApi(view: EditorView): EditorApi {
     const coordinates = view.posAtCoords({ x: event.clientX, y: event.clientY });
     if (coordinates === null) return null;
     const reference = referenceAtPosition(coordinates);
-    return reference ? { reference, position: coordinates } : null;
+    return reference
+      ? { reference, position: coordinates, clientX: event.clientX, clientY: event.clientY }
+      : null;
   };
 
   return {
@@ -61,7 +63,9 @@ export function createEditorApi(view: EditorView): EditorApi {
         activeRange = nextRange;
         listener(result);
       };
-      const handleLeave = () => {
+      const handleLeave = (event: MouseEvent) => {
+        const nextTarget = event.relatedTarget;
+        if (nextTarget instanceof Element && nextTarget.closest("[data-reference-popup]")) return;
         if (!activeRange) return;
         activeRange = "";
         listener(null);
