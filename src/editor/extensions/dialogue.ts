@@ -1,6 +1,5 @@
 import { RangeSetBuilder } from "@codemirror/state";
-import { Decoration, ViewPlugin, type DecorationSet, type EditorView } from "@codemirror/view";
-import { keymap } from "@codemirror/view";
+import { Decoration, Prec, ViewPlugin, type DecorationSet, type EditorView, keymap } from "@codemirror/view";
 
 const dialoguePattern = /^<([^:\n>]+):([^\n>]*)>$/u;
 
@@ -22,12 +21,12 @@ function buildDecorations(view: EditorView): DecorationSet {
   return builder.finish();
 }
 
-// Enter on a completed dialogue line starts a normal line after the dialogue.
+// Enter on a dialogue line exits the dialogue and starts a normal line after it.
 function exitDialogueOnEnter(view: EditorView): boolean {
   const selection = view.state.selection.main;
   if (!selection.empty) return false;
   const line = view.state.doc.lineAt(selection.head);
-  if (selection.head !== line.to || !dialoguePattern.test(line.text)) return false;
+  if (!dialoguePattern.test(line.text)) return false;
   view.dispatch({
     changes: { from: line.to, insert: "\n" },
     selection: { anchor: line.to + 1 },
@@ -52,5 +51,5 @@ export const dialogueExtension = [
   }, {
     decorations: value => value.decorations,
   }),
-  keymap.of([{ key: "Enter", run: exitDialogueOnEnter, precedence: 100 }]),
+  Prec.highest(keymap.of([{ key: "Enter", run: exitDialogueOnEnter }])),
 ];
