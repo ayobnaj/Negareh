@@ -3,10 +3,16 @@ import {
   BookOpen, FilePlus2, Files, Folder, FolderPlus, PanelRight, Settings,
 } from "lucide-react";
 import { CodeMirrorEditor } from "../editor/CodeMirrorEditor";
+import type { EditorMode } from "../editor/features";
 import { storage } from "../services/storage";
 import type { DocumentRecord, FolderRecord } from "../types/storage";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
+
+function countWords(content: string): number {
+  const trimmed = content.trim();
+  return trimmed ? trimmed.split(/\s+/u).length : 0;
+}
 
 export default function App() {
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
@@ -14,6 +20,8 @@ export default function App() {
   const [activeDocument, setActiveDocument] = useState<DocumentRecord | null>(null);
   const [documentContent, setDocumentContent] = useState("");
   const [editorInitialContent, setEditorInitialContent] = useState("");
+  const [editorMode, setEditorMode] = useState<EditorMode>("live");
+  const [focusMode, setFocusMode] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
@@ -108,9 +116,10 @@ export default function App() {
 
   const saveLabel = saveState === "saving" ? "Saving…" :
     saveState === "saved" ? "Saved" : saveState === "error" ? "Save failed" : "Ready";
+  const wordCount = countWords(documentContent);
 
   return (
-    <main className="app-shell">
+    <main className={`app-shell ${focusMode ? "is-focus-mode" : ""} mode-${editorMode}`}>
       <header className="top-bar">
         <div className="brand"><BookOpen size={18} strokeWidth={1.8} /><span>Negareh</span></div>
         <div className="top-bar-actions">
@@ -141,11 +150,41 @@ export default function App() {
         <section className="editor-workspace" aria-label="Editor workspace">
           {activeDocument ? (
             <div className="document-editor">
-              <div className="document-heading">
-                <h1>{activeDocument.title}</h1>
-                <span>Markdown · CodeMirror 6</span>
+              <div className="editor-toolbar" role="toolbar" aria-label="Editor modes">
+                <div className="editor-mode-switch">
+                  {(["live", "write", "reading"] as const).map(mode => (
+                    <button
+                      key={mode}
+                      className={`mode-button ${editorMode === mode ? "is-active" : ""}`}
+                      type="button"
+                      aria-pressed={editorMode === mode}
+                      onClick={() => setEditorMode(mode)}
+                    >
+                      {mode === "live" ? "Live" : mode === "write" ? "Write" : "Reading"}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  className={`focus-button ${focusMode ? "is-active" : ""}`}
+                  type="button"
+                  aria-pressed={focusMode}
+                  onClick={() => setFocusMode(value => !value)}
+                >
+                  {focusMode ? "Exit Focus" : "Focus"}
+                </button>
               </div>
-              <CodeMirrorEditor key={activeDocument.id} initialContent={editorInitialContent} onChange={setDocumentContent} />
+              {editorMode === "live" && !focusMode && (
+                <div className="document-heading">
+                  <h1>{activeDocument.title}</h1>
+                  <span>Markdown · CodeMirror 6</span>
+                </div>
+              )}
+              <CodeMirrorEditor
+                key={activeDocument.id}
+                initialContent={editorInitialContent}
+                mode={editorMode}
+                onChange={setDocumentContent}
+              />
             </div>
           ) : (
             <div className="welcome"><BookOpen size={30} strokeWidth={1.4} /><h1>Negareh</h1><p>Select a document or create a new one.</p></div>
@@ -158,7 +197,10 @@ export default function App() {
       </div>
       <footer className="status-bar">
         <span>{error ? "Storage error" : saveLabel}</span>
-        <span>{error ?? (activeDocument ? activeDocument.title : "Negareh · Local")}</span>
+        <span className="status-details">
+          {error ?? (activeDocument ? activeDocument.title : "Negareh · Local")}
+          {activeDocument && <span className="word-count">{wordCount} words</span>}
+        </span>
       </footer>
     </main>
   );
