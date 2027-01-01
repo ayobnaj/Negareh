@@ -17,6 +17,9 @@ export const storage = {
   deleteFolder: (id: string) => invoke<void>("delete_folder", { id }),
   moveDocument: (id: string, folderId: string | null) =>
     invoke<void>("move_document", { id, folderId }),
+  renameDocument: (id: string, title: string) =>
+    invoke<void>("rename_document", { id, title }),
+  deleteDocument: (id: string) => invoke<void>("delete_document", { id }),
   readDocument: (id: string) => invoke<string>("read_document", { id }),
   writeDocument: (id: string, content: string) =>
     invoke<number>("write_document", { id, content }),
