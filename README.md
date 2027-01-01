@@ -39,6 +39,8 @@ npm run tauri:build
 
 The frontend is organized by subsystem under `src/`. The Tauri and Rust backend is under `src-tauri/`. The editor, storage, and plugin system remain separate subsystems.
 
+The React storage service in `src/services/storage.ts` is the frontend boundary for Tauri storage commands. UI components do not access SQLite or the document file system directly.
+
 ## Local Storage
 
 Negareh initializes its data inside the operating system's application data directory:
@@ -47,6 +49,6 @@ Negareh initializes its data inside the operating system's application data dire
 - `documents/`: Markdown document bodies. Each document uses an internal identifier as its file name.
 - `plugins/`: reserved for plugin-owned files.
 
-The Rust storage layer exposes Tauri commands for document and folder creation, listing, reading, writing, renaming, and deletion. React does not access the database or document files directly.
+The Rust storage layer exposes Tauri commands for document and folder creation, listing, reading, writing, renaming, and deletion. The current Files panel can list documents and folders, create documents and folders, and open Markdown content in a read-only preview. Editing will be connected through CodeMirror 6 in the editor implementation phase.
 
 The implementation scope and architectural boundaries are defined in [RUST-CORE-SPEC.md](./RUST-CORE-SPEC.md).
