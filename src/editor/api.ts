@@ -1,4 +1,5 @@
 import type { EditorView } from "@codemirror/view";
+import { toggleLinePrefix, wrapSelection } from "./commands";
 import type { EditorApi, EditorDialogue, EditorHashtag, EditorReference } from "./features";
 
 const referencePattern = /@([^\s.,!?;:()[\]{}<>](?:[^.,!?;:()[\]{}<>]*[^\s.,!?;:()[\]{}<>])?)/gu;
@@ -48,21 +49,8 @@ export function createEditorApi(view: EditorView): EditorApi {
     },
     focus: () => view.focus(),
     insertText: text => view.dispatch(view.state.replaceSelection(text)),
-    formatSelection(before, after = before) {
-      const selection = view.state.selection.main;
-      const selectedText = view.state.sliceDoc(selection.from, selection.to);
-      const insertedText = `${before}${selectedText}${after}`;
-      const cursorStart = selection.from + before.length;
-      const cursorEnd = cursorStart + selectedText.length;
-      view.dispatch({
-        changes: { from: selection.from, to: selection.to, insert: insertedText },
-        selection: {
-          anchor: selectedText ? cursorStart : cursorStart,
-          head: selectedText ? cursorEnd : cursorStart,
-        },
-      });
-      view.focus();
-    },
+    formatSelection: (before, after = before) => wrapSelection(view, before, after),
+    toggleLinePrefix: prefix => toggleLinePrefix(view, prefix),
     replaceSelectionWithDialogue(speaker) {
       const selectedText = view.state.sliceDoc(
         view.state.selection.main.from,
