@@ -6,6 +6,7 @@ export type {
   PluginContext,
   PluginManifest,
   PluginPanelDefinition,
+  PluginSettingsDefinition,
   PluginRuntimeEntry,
   PluginStatus,
 } from "./types";
