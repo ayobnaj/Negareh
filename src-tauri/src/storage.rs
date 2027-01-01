@@ -312,6 +312,44 @@ impl Storage {
         ensure_found(changed, "Document")
     }
 
+    pub fn get_plugin_data(&self, plugin_id: String, data_key: String) -> Result<Option<String>, String> {
+        let connection = self.connection.lock().map_err(storage_error)?;
+        connection
+            .query_row(
+                "SELECT data_value FROM plugin_data WHERE plugin_id = ?1 AND data_key = ?2",
+                params![plugin_id, data_key],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(storage_error)
+    }
+
+    pub fn set_plugin_data(&self, plugin_id: String, data_key: String, data_value: String) -> Result<(), String> {
+        let connection = self.connection.lock().map_err(storage_error)?;
+        connection
+            .execute(
+                "INSERT INTO plugin_data (plugin_id, data_key, data_value, updated_at)
+                 VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT(plugin_id, data_key) DO UPDATE SET
+                    data_value = excluded.data_value,
+                    updated_at = excluded.updated_at",
+                params![plugin_id, data_key, data_value, timestamp()],
+            )
+            .map_err(storage_error)?;
+        Ok(())
+    }
+
+    pub fn delete_plugin_data(&self, plugin_id: String, data_key: String) -> Result<(), String> {
+        let connection = self.connection.lock().map_err(storage_error)?;
+        connection
+            .execute(
+                "DELETE FROM plugin_data WHERE plugin_id = ?1 AND data_key = ?2",
+                params![plugin_id, data_key],
+            )
+            .map_err(storage_error)?;
+        Ok(())
+    }
+
     pub fn create_folder(
         &self,
         name: String,
