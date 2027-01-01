@@ -15,6 +15,8 @@ export interface EditorHashtag {
 export interface EditorReferenceEvent {
   reference: EditorReference;
   position: number;
+  clientX: number;
+  clientY: number;
 }
 
 export interface EditorDialogue {
