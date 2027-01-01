@@ -137,7 +137,7 @@ export function createCharacterRelationship(
   if (!sourceExists || !targetExists) {
     throw new Error("Both characters must exist before creating a relationship.");
   }
-  const cleanType = type.trim().replace(/\\s+/gu, " ");
+  const cleanType = type.trim().replace(/\s+/gu, " ");
   if (!cleanType) throw new Error("Relationship type cannot be empty.");
   return {
     id: crypto.randomUUID(),
@@ -196,11 +196,11 @@ function validUniqueRelationships(
 
     const normalizedType = normalizeRelationshipType(value.type);
     if (!normalizedType) continue;
-    const key = [value.sourceCharacterId, value.targetCharacterId, normalizedType].join("\\u0000");
+    const key = JSON.stringify([value.sourceCharacterId, value.targetCharacterId, normalizedType]);
     if (seen.has(key)) continue;
 
     seen.add(key);
-    result.push({ ...value, type: value.type.trim().replace(/\\s+/gu, " ") });
+    result.push({ ...value, type: value.type.trim().replace(/\s+/gu, " ") });
   }
 
   return result;
