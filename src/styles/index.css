@@ -204,3 +204,26 @@ button { color: inherit; font: inherit; }
 }
 
 .codemirror-host .cm-editor { height: 100%; }
+
+
+/* Editor-owned inline syntax */
+.cm-negareh-reference {
+  color: #8eb8e8;
+  text-decoration: underline;
+  text-decoration-color: #52769d;
+  text-underline-offset: 3px;
+}
+
+.cm-negareh-hashtag {
+  color: #c5a2e8;
+  font-weight: 600;
+}
+
+.cm-negareh-dialogue-speaker {
+  color: #e6bd82;
+  font-weight: 600;
+}
+
+.cm-negareh-dialogue-text {
+  color: #d6d6d6;
+}
