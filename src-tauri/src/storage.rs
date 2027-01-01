@@ -4,6 +4,7 @@
 //! stay in individual Markdown files under the application data directory.
 
 use std::{
+    collections::{HashMap, HashSet},
     fs,
     path::PathBuf,
     io::Write,
@@ -15,7 +16,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use uuid::Uuid;
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentRecord {
     pub id: String,
@@ -27,6 +28,22 @@ pub struct DocumentRecord {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReferenceStatus {
+    Unresolved,
+    Resolved,
+    Ambiguous,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReferenceResolution {
+    pub query: String,
+    pub status: ReferenceStatus,
+    pub matches: Vec<DocumentRecord>,
+}
+
 pub struct FolderRecord {
     pub id: String,
     pub name: String,
@@ -129,6 +146,50 @@ impl Storage {
             let _ = fs::remove_file(path);
         }
         result
+    }
+
+    /// Resolve exact document-title references in one batch.
+    ///
+    /// Matching is case-insensitive and ignores repeated whitespace. It does
+    /// not use fuzzy matching, so unrelated documents are never suggested.
+    pub fn resolve_references(
+        &self,
+        names: Vec<String>,
+    ) -> Result<Vec<ReferenceResolution>, String> {
+        let documents = self.list_documents()?;
+        let mut index: HashMap<String, Vec<DocumentRecord>> = HashMap::new();
+
+        for document in documents {
+            index
+                .entry(normalize_reference_name(&document.title))
+                .or_default()
+                .push(document);
+        }
+
+        let mut seen = HashSet::new();
+        let mut resolutions = Vec::new();
+
+        for name in names {
+            let normalized = normalize_reference_name(&name);
+            if normalized.is_empty() || !seen.insert(normalized.clone()) {
+                continue;
+            }
+
+            let matches = index.get(&normalized).cloned().unwrap_or_default();
+            let status = match matches.len() {
+                0 => ReferenceStatus::Unresolved,
+                1 => ReferenceStatus::Resolved,
+                _ => ReferenceStatus::Ambiguous,
+            };
+
+            resolutions.push(ReferenceResolution {
+                query: name.trim().to_string(),
+                status,
+                matches,
+            });
+        }
+
+        Ok(resolutions)
     }
 
     pub fn list_documents(&self) -> Result<Vec<DocumentRecord>, String> {
@@ -282,6 +343,14 @@ impl Storage {
             .map_err(storage_error)?
             .ok_or_else(|| "Document not found".to_string())
     }
+}
+
+fn normalize_reference_name(value: &str) -> String {
+    value
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
 }
 
 fn validate_name(value: String) -> Result<String, String> {
