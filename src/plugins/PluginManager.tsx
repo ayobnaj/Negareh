@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, Power } from "lucide-react";
+import { AlertCircle, Power, Settings2, X } from "lucide-react";
 import { pluginRuntime } from "./runtime";
 import type { PluginRuntimeEntry } from "./types";
 
 export function PluginManager() {
   const [entries, setEntries] = useState<PluginRuntimeEntry[]>(() => pluginRuntime.getEntries());
   const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
+  const [openSettings, setOpenSettings] = useState<string | null>(null);
 
   useEffect(() => {
     const refresh = () => setEntries(pluginRuntime.getEntries());
@@ -36,6 +37,8 @@ export function PluginManager() {
       setEntries(pluginRuntime.getEntries());
     }
   };
+
+  const settingsPanels = pluginRuntime.getSettingsPanels();
 
   if (entries.length === 0) {
     return (
@@ -79,8 +82,18 @@ export function PluginManager() {
                   </div>
                 )}
               </div>
+              <div className="plugin-manager-actions">
+              {enabled && settingsPanels.some(panel => panel.pluginId === manifest.id) && (
+                <button
+                  className="plugin-settings-toggle"
+                  type="button"
+                  aria-expanded={openSettings === manifest.id}
+                  onClick={() => setOpenSettings(current => current === manifest.id ? null : manifest.id)}
+                  title="Plugin settings"
+                ><Settings2 size={13} /></button>
+              )}
               <button
-                className={`plugin-toggle ${enabled ? "is-enabled" : ""}`}
+                className={`plugin-toggle ${enabled ? "is-enabled" : ""}`
                 type="button"
                 disabled={busy}
                 aria-pressed={enabled}
@@ -90,6 +103,19 @@ export function PluginManager() {
                 <Power size={13} />
                 {busy ? "Starting…" : enabled ? "Disable" : status === "error" ? "Retry" : "Enable"}
               </button>
+              </div>
+              {openSettings === manifest.id && settingsPanels.filter(panel => panel.pluginId === manifest.id).map(panel => {
+                const Settings = panel.component;
+                return (
+                  <section className="plugin-settings-panel" key={panel.pluginId}>
+                    <div className="plugin-settings-heading">
+                      <span>{panel.title}</span>
+                      <button type="button" className="plugin-settings-close" onClick={() => setOpenSettings(null)} aria-label="Close plugin settings"><X size={13} /></button>
+                    </div>
+                    <div className="plugin-settings-content"><Settings context={panel.context} /></div>
+                  </section>
+                );
+              })}
             </article>
           );
         })}
