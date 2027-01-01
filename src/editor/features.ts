@@ -31,6 +31,7 @@ export interface EditorApi {
   getReferenceAt(position: number): EditorReference | null;
   getDocumentLinks(): EditorDocumentLink[];
   getDocumentLinkAt(position: number): EditorDocumentLink | null;
+  onDocumentLinkClick(listener: (event: EditorDocumentLinkEvent) => void): () => void;
   linkReference(reference: EditorReference, documentId: string): boolean;
   insertDocumentLink(documentId: string, label: string): void;
   onReferenceHover(listener: (event: EditorReferenceEvent | null) => void): () => void;
@@ -44,6 +45,13 @@ export interface EditorApi {
   formatSelection(before: string, after?: string): void;
   toggleLinePrefix(prefix: string): void;
   replaceSelectionWithDialogue(speaker: string): boolean;
+}
+
+export interface EditorDocumentLinkEvent {
+  link: EditorDocumentLink;
+  position: number;
+  clientX: number;
+  clientY: number;
 }
 
 export interface EditorDocumentLink {
