@@ -84,19 +84,39 @@ function isCharacter(value: unknown): value is Character {
 
 export class CharacterRepository {
   private pendingWrite: Promise<void> = Promise.resolve();
+  private pendingLoad: Promise<Character[]> | null = null;
 
   constructor(private readonly storage: CharacterStorage) {}
 
   async load(): Promise<Character[]> {
-    const saved = await this.storage.get<unknown>(DATA_KEY);
-    if (!Array.isArray(saved)) return [];
+    if (this.pendingLoad) return this.pendingLoad;
 
-    return saved.filter(isCharacter).map(character => ({
-      id: typeof character.id === "string" && character.id.trim() ? character.id : crypto.randomUUID(),
-      name: character.name,
-      role: character.role,
-      description: character.description,
-    }));
+    const loading = (async () => {
+      const saved = await this.storage.get<unknown>(DATA_KEY);
+      if (!Array.isArray(saved)) return [];
+
+      const normalized = saved.filter(isCharacter).map(character => ({
+        id: typeof character.id === "string" && character.id.trim() ? character.id : crypto.randomUUID(),
+        name: character.name,
+        role: character.role,
+        description: character.description,
+      }));
+      const needsMigration = normalized.length !== saved.length ||
+        normalized.some((character, index) => {
+          const original = saved[index] as Record<string, unknown>;
+          return character.id !== original.id;
+        });
+
+      if (needsMigration) await this.save(normalized);
+      return normalized;
+    })();
+
+    this.pendingLoad = loading;
+    try {
+      return await loading;
+    } finally {
+      if (this.pendingLoad === loading) this.pendingLoad = null;
+    }
   }
 
   save(characters: Character[]): Promise<void> {
