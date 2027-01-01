@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { basicSetup } from "codemirror";
 import { markdown } from "@codemirror/lang-markdown";
-import { Compartment, EditorState } from "@codemirror/state";
+import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 
 interface CodeMirrorEditorProps {
@@ -21,15 +21,10 @@ const editorTheme = EditorView.theme({
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": { background: "#3b3b3b" },
 });
 
-function textDirection(content: string): "rtl" | "ltr" {
-  const firstStrong = content.match(/[\u0590-\u08ff]|[A-Za-z]/);
-  return firstStrong && /[\u0590-\u08ff]/.test(firstStrong[0]) ? "rtl" : "ltr";
-}
-
-export function CodeMirrorEditor({ documentId, initialContent, onChange }: CodeMirrorEditorProps) {
+export function CodeMirrorEditor({ initialContent, onChange }: CodeMirrorEditorProps) {
   const host = useRef<HTMLDivElement>(null);
-  const view = useRef<EditorView | null>(null);
-  const direction = useRef(new Compartment());
+  const changeHandler = useRef(onChange);
+  changeHandler.current = onChange;
 
   useEffect(() => {
     if (!host.current) return;
@@ -39,26 +34,16 @@ export function CodeMirrorEditor({ documentId, initialContent, onChange }: CodeM
         basicSetup,
         markdown(),
         EditorView.lineWrapping,
+        EditorView.contentAttributes.of({ dir: "auto" }),
         editorTheme,
-        direction.current.of(EditorView.contentAttributes.of({ dir: textDirection(initialContent) })),
         EditorView.updateListener.of(update => {
-          if (update.docChanged) {
-            const content = update.state.doc.toString();
-            onChange(content);
-            const nextDirection = textDirection(content);
-            update.view.dispatch({
-              effects: direction.current.reconfigure(EditorView.contentAttributes.of({ dir: nextDirection })),
-            });
-          }
+          if (update.docChanged) changeHandler.current(update.state.doc.toString());
         }),
       ],
     });
-    view.current = new EditorView({ state, parent: host.current });
-    return () => {
-      view.current?.destroy();
-      view.current = null;
-    };
-  }, [documentId, initialContent, onChange]);
+    const view = new EditorView({ state, parent: host.current });
+    return () => view.destroy();
+  }, [initialContent]);
 
   return <div className="codemirror-host" ref={host} />;
 }
