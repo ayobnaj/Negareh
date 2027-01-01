@@ -62,6 +62,7 @@ export default function App() {
   useEffect(() => { void refreshLibrary(); }, [refreshLibrary]);
 
   const openDocument = async (document: DocumentRecord) => {
+    referenceRequest.current += 1;
     setReferencePopup(null);
     const request = ++openRequest.current;
     setActiveDocument(document);
@@ -142,6 +143,7 @@ export default function App() {
   };
 
   const attachEditorApi = (api: EditorApi | null) => {
+    referenceRequest.current += 1;
     referenceSubscriptions.current.forEach(unsubscribe => unsubscribe());
     referenceSubscriptions.current = [];
     editorApi.current = api;
