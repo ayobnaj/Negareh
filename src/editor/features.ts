@@ -1,3 +1,5 @@
+export type EditorMode = "live" | "write" | "reading";
+
 export interface EditorReference {
   name: string;
   from: number;
