@@ -1,41 +1,45 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { EditorApi } from "../../editor/features";
 import type { NegarehPlugin, PluginContext } from "../types";
+import {
+  CharacterRepository,
+  createCharacter,
+  findCharacterNameConflict,
+  normalizeCharacterName,
+  removeCharacter,
+  searchCharacters,
+  updateCharacter,
+  type Character,
+  type CharacterSettings,
+} from "./model";
 
-interface Character {
-  id: string;
-  name: string;
-  role: string;
-  description: string;
-}
-
-interface CharacterSettings {
-  showDescriptions: boolean;
-}
-
-const DATA_KEY = "characters";
 const SETTINGS_KEY = "preferences";
 
 function CharacterPanel({ context }: { context: PluginContext }) {
+  const repository = useMemo(() => new CharacterRepository(context.storage), [context]);
   const [characters, setCharacters] = useState<Character[]>([]);
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
+  const [query, setQuery] = useState("");
   const [showDescriptions, setShowDescriptions] = useState(true);
-  const [selectedCharacter, setSelectedCharacter] = useState<Character | null>(null);
+  const [selectedCharacterId, setSelectedCharacterId] = useState<string | null>(null);
   const [editorApi, setEditorApi] = useState<EditorApi | null>(context.editor);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const selectedCharacter = characters.find(character => character.id === selectedCharacterId) ?? null;
+  const visibleCharacters = searchCharacters(characters, query);
 
   useEffect(() => {
     let active = true;
     const unsubscribe = context.events.on<boolean>("character-settings-changed", value => setShowDescriptions(value));
     const unsubscribeEditor = context.events.on<EditorApi | null>("editor-api-changed", api => setEditorApi(api));
     void Promise.all([
-      context.storage.get<Character[]>(DATA_KEY),
+      repository.load(),
       context.settings.get<CharacterSettings>(SETTINGS_KEY),
     ]).then(([saved, preferences]) => {
       if (!active) return;
-      setCharacters(Array.isArray(saved) ? saved : []);
+      setCharacters(saved);
       setShowDescriptions(preferences?.showDescriptions ?? true);
       setLoaded(true);
     }).catch(reason => {
@@ -45,25 +49,25 @@ function CharacterPanel({ context }: { context: PluginContext }) {
       }
     });
     return () => { active = false; unsubscribe(); unsubscribeEditor(); };
-  }, [context]);
+  }, [context, repository]);
 
   useEffect(() => {
     if (!editorApi) {
-      setSelectedCharacter(null);
+      setSelectedCharacterId(null);
       return;
     }
     return editorApi.onReferenceClick(event => {
       const match = characters.find(character =>
-        character.name.trim().toLocaleLowerCase() === event.reference.name.trim().toLocaleLowerCase(),
+        normalizeCharacterName(character.name) === normalizeCharacterName(event.reference.name),
       );
-      setSelectedCharacter(match ?? null);
+      setSelectedCharacterId(match?.id ?? null);
     });
   }, [editorApi, characters]);
 
   const persist = async (next: Character[]) => {
     setCharacters(next);
     try {
-      await context.storage.set(DATA_KEY, next);
+      await repository.save(next);
       setError(null);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
@@ -72,16 +76,34 @@ function CharacterPanel({ context }: { context: PluginContext }) {
 
   const addCharacter = (event: FormEvent) => {
     event.preventDefault();
-    const cleanName = name.trim();
-    if (!cleanName) return;
-    void persist([...characters, {
-      id: crypto.randomUUID(),
-      name: cleanName,
-      role: role.trim(),
-      description: "",
-    }]);
-    setName("");
-    setRole("");
+    try {
+      const character = createCharacter(name, role);
+      if (findCharacterNameConflict(characters, character.name)) {
+        setError("A character with this name already exists.");
+        return;
+      }
+      void persist([...characters, character]);
+      setName("");
+      setRole("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+  };
+
+  const editCharacter = (id: string, changes: Partial<Pick<Character, "name" | "role" | "description">>) => {
+    if (changes.name !== undefined) {
+      const cleanName = changes.name.trim().replace(/\\s+/gu, " ");
+      if (!cleanName) {
+        setError("Character name cannot be empty.");
+        return;
+      }
+      if (findCharacterNameConflict(characters, cleanName, id)) {
+        setError("A character with this name already exists.");
+        return;
+      }
+      changes = { ...changes, name: cleanName };
+    }
+    void persist(updateCharacter(characters, id, changes));
   };
 
   if (!loaded) return <div className="character-message">Loading characters…</div>;
@@ -94,6 +116,14 @@ function CharacterPanel({ context }: { context: PluginContext }) {
         <button type="submit" disabled={!name.trim()}>Add character</button>
       </form>
       {error && <p className="character-error" role="alert">{error}</p>}
+      <input
+        className="character-search"
+        type="search"
+        value={query}
+        onChange={event => setQuery(event.target.value)}
+        placeholder="Search characters"
+        aria-label="Search characters"
+      />
       {selectedCharacter && (
         <section className="character-selected-reference">
           <div className="character-reference-heading">Referenced character</div>
@@ -104,17 +134,17 @@ function CharacterPanel({ context }: { context: PluginContext }) {
       )}
       <section className="character-reference-tools" aria-label="Insert character reference">
         <div className="character-reference-heading">Insert reference</div>
-        {characters.length === 0 ? (
-          <p className="character-message">Add a character to insert a reference.</p>
+        {visibleCharacters.length === 0 ? (
+          <p className="character-message">{characters.length === 0 ? "Add a character to insert a reference." : "No matching characters."}</p>
         ) : (
           <div className="character-reference-list">
-            {characters.map(character => (
+            {visibleCharacters.map(character => (
               <button
                 type="button"
                 key={character.id}
-                disabled={!context.editor}
-                title={context.editor ? `Insert @${character.name} into the editor` : "Open a document to use references"}
-                onClick={() => context.editor?.insertText(`@${character.name} `)}
+                disabled={!editorApi}
+                title={editorApi ? `Insert @${character.name} into the editor` : "Open a document to use references"}
+                onClick={() => editorApi?.insertText(`@${character.name} `)}
               >
                 @{character.name}
               </button>
@@ -122,22 +152,22 @@ function CharacterPanel({ context }: { context: PluginContext }) {
           </div>
         )}
       </section>
-      {characters.length === 0 ? (
-        <p className="character-message">No characters yet.</p>
+      {visibleCharacters.length === 0 ? (
+        <p className="character-message">{characters.length === 0 ? "No characters yet." : "No matching characters."}</p>
       ) : (
         <div className="character-list">
-          {characters.map(character => (
+          {visibleCharacters.map(character => (
             <article className="character-item" key={character.id}>
               <input
                 value={character.name}
                 aria-label="Character name"
-                onChange={event => void persist(characters.map(item => item.id === character.id ? { ...item, name: event.target.value } : item))}
+                onChange={event => editCharacter(character.id, { name: event.target.value })}
               />
               <input
                 value={character.role}
                 aria-label="Character role"
                 placeholder="Role"
-                onChange={event => void persist(characters.map(item => item.id === character.id ? { ...item, role: event.target.value } : item))}
+                onChange={event => editCharacter(character.id, { role: event.target.value })}
               />
               {showDescriptions && (
                 <textarea
@@ -145,10 +175,10 @@ function CharacterPanel({ context }: { context: PluginContext }) {
                   aria-label="Character description"
                   placeholder="Description"
                   rows={2}
-                  onChange={event => void persist(characters.map(item => item.id === character.id ? { ...item, description: event.target.value } : item))}
+                  onChange={event => editCharacter(character.id, { description: event.target.value })}
                 />
               )}
-              <button type="button" className="character-delete" onClick={() => void persist(characters.filter(item => item.id !== character.id))}>Delete</button>
+              <button type="button" className="character-delete" onClick={() => void persist(removeCharacter(characters, character.id))}>Delete</button>
             </article>
           ))}
         </div>
@@ -190,7 +220,7 @@ export const characterPlugin: NegarehPlugin = {
   manifest: {
     id: "negareh.characters",
     name: "Character Manager",
-    version: "1.0.0",
+    version: "1.1.0",
     description: "Create and manage character profiles for your writing projects.",
   },
   activate(context) {
