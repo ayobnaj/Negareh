@@ -297,3 +297,40 @@ button { color: inherit; font: inherit; }
   padding-top: 28px;
 }
 .is-focus-mode .status-bar { background: #191919; border-top-color: transparent; }
+
+
+/* Editor formatting toolbar */
+.toolbar-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.format-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border);
+}
+.tool-button {
+  display: grid;
+  width: 29px;
+  height: 28px;
+  place-items: center;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.tool-button:hover {
+  color: #f0f0f0;
+  background: var(--surface-hover);
+}
+@media (max-width: 900px) {
+  .document-editor { padding-right: 24px; padding-left: 24px; }
+  .toolbar-main { gap: 6px; }
+  .format-tools { padding-left: 5px; }
+  .tool-button { width: 25px; }
+}
