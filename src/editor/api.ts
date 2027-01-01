@@ -1,8 +1,8 @@
 import { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { toggleLinePrefix, toggleWrappedSelection } from "./commands";
-import { scanHashtags, scanReferences } from "./syntax";
-import type { EditorApi, EditorDialogue, EditorHashtag, EditorReference, EditorReferenceEvent } from "./features";
+import { scanDocumentLinks, scanHashtags, scanReferences } from "./syntax";
+import type { EditorApi, EditorDialogue, EditorDocumentLink, EditorHashtag, EditorReference, EditorReferenceEvent } from "./features";
 
 const dialoguePattern = /^<([^:\n>]+):([^\n>]*)>$/u;
 
@@ -40,6 +40,38 @@ export function createEditorApi(view: EditorView): EditorApi {
       : null;
   };
 
+  const getDocumentLinks = (): EditorDocumentLink[] => {
+    const results: EditorDocumentLink[] = [];
+    for (let lineNo = 1; lineNo <= view.state.doc.lines; lineNo += 1) {
+      const line = view.state.doc.line(lineNo);
+      for (const token of scanDocumentLinks(line.text, line.from)) {
+        results.push({ label: token.label, documentId: token.documentId, from: token.from, to: token.to });
+      }
+    }
+    return results;
+  };
+
+  const getDocumentLinkAt = (position: number): EditorDocumentLink | null =>
+    getDocumentLinks().find(link => position >= link.from && position < link.to) ?? null;
+
+  const linkReference = (reference: EditorReference, documentId: string): boolean => {
+    if (view.state.facet(EditorState.readOnly)) return false;
+    const current = view.state.sliceDoc(reference.from, reference.to);
+    if (current !== `@${reference.name}`) return false;
+    const target = `[${reference.name}](negareh://document/${documentId})`;
+    view.dispatch({ changes: { from: reference.from, to: reference.to, insert: target } });
+    view.focus();
+    return true;
+  };
+
+  const insertDocumentLink = (documentId: string, label: string): void => {
+    if (view.state.facet(EditorState.readOnly)) return;
+    const safeLabel = label.replace(/[\\]\\]/gu, "").trim();
+    if (!safeLabel || !/^[a-zA-Z0-9-]+$/u.test(documentId)) return;
+    view.dispatch(view.state.replaceSelection(`[${safeLabel}](negareh://document/${documentId})`));
+    view.focus();
+  };
+
   const referenceAtCoordinates = (event: MouseEvent): EditorReferenceEvent | null => {
     const coordinates = view.posAtCoords({ x: event.clientX, y: event.clientY });
     if (coordinates === null) return null;
@@ -54,6 +86,10 @@ export function createEditorApi(view: EditorView): EditorApi {
     getReferenceAt(position) {
       return referenceAtPosition(position);
     },
+    getDocumentLinks,
+    getDocumentLinkAt,
+    linkReference,
+    insertDocumentLink,
     onReferenceHover(listener) {
       let activeRange = "";
       const handleMove = (event: MouseEvent) => {
