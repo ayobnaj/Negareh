@@ -12,6 +12,11 @@ export interface EditorHashtag {
   to: number;
 }
 
+export interface EditorReferenceEvent {
+  reference: EditorReference;
+  position: number;
+}
+
 export interface EditorDialogue {
   speaker: string;
   text: string;
@@ -22,6 +27,8 @@ export interface EditorDialogue {
 export interface EditorApi {
   getReferences(): EditorReference[];
   getReferenceAt(position: number): EditorReference | null;
+  onReferenceHover(listener: (event: EditorReferenceEvent | null) => void): () => void;
+  onReferenceClick(listener: (event: EditorReferenceEvent) => void): () => void;
   getHashtags(): EditorHashtag[];
   getHashtagAt(position: number): EditorHashtag | null;
   getDialogues(): EditorDialogue[];
